@@ -1,5 +1,8 @@
 # 데이터 · 모델 · DB (공유 드라이브에 둠)
-train/data/
+# train/data/ 는 폴더 구조(.gitkeep)만 올리고 데이터 파일은 제외
+train/data/**
+!train/data/**/
+!train/data/**/.gitkeep
 *.jpg
 *.png
 *.zip
