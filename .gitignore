@@ -1,0 +1,20 @@
+# 데이터 · 모델 · DB (공유 드라이브에 둠)
+train/data/raw/
+train/data/out/
+*.jpg
+*.png
+*.zip
+*.pt
+*.onnx
+*.so
+runs/
+*.db
+
+# 빌드 · 환경
+build/
+*.o
+__pycache__/
+.venv/
+.env
+.vscode/
+.idea/
