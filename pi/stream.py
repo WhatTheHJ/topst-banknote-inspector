@@ -93,10 +93,14 @@ def main():
     source.add_argument("--camera", type=int, help="USB camera index (default: 0)")
     source.add_argument("--photos", type=Path, help="Directory of evaluation JPG or PNG files")
     parser.add_argument("--photo-seconds", type=float, default=3)
+    parser.add_argument("--fps", type=int, default=15, help="Target stream frame rate (default: 15)")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
     if args.photo_seconds <= 0:
         parser.error("--photo-seconds must be positive")
+    if args.fps <= 0:
+        parser.error("--fps must be positive")
+    frame_interval = 1 / args.fps
 
     camera = None
     if args.photos is not None:
@@ -129,7 +133,7 @@ def main():
                     if not ok:
                         raise RuntimeError("Could not encode a JPEG frame.")
                     frames.publish(jpeg.tobytes(), sample_id)
-                    sleep(max(0, 0.1 - (monotonic() - tick)))
+                    sleep(max(0, frame_interval - (monotonic() - tick)))
             except KeyboardInterrupt:
                 pass
             finally:
