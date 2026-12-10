@@ -1,0 +1,100 @@
+# 모듈 1: 지폐 데이터 정규화 설정
+# 상대 경로는 프로젝트 루트(TOPST Project) 기준
+
+# 데이터 소스 (YOLO 형식 zip 또는 폴더). 여러 개를 한 번에 처리하고, 데이터셋 간 중복은 [8.5]에서 제거한다.
+#   name:    샘플 이름 앞에 붙는 짧은 데이터셋 표시
+#   classes: YOLO 클래스 번호 → [권종, 면(F/B) 또는 null]. 여기 없는 클래스(동전 등)는 건너뛴다.
+#   stretched: true 면 이미지를 비율 무시하고 정사각형으로 늘린 데이터셋 → 가로세로비 검사를 건너뛴다
+#              (투시 변환이 늘어남까지 되돌리므로 템플릿은 정상. 잘림은 내용 일치도로 잡는다)
+sources:
+  - name: km1
+    source: roboflow/korean-money-v1                 # yewon-v80ql/korean-money-lkeay v1
+    path: Datasets/raw/korean money.v1i.yolov8.zip
+    splits: [train, valid]
+    classes: {4: [1000, null], 5: [5000, null], 6: [10000, null], 7: [50000, null]}
+  - name: org
+    source: roboflow/korean-money-origin-label        # sunmooncapstone4p4c-asb5g/korean-money v1 (416x416)
+    path: Datasets/raw/korean-money.v1-origin-label.yolov8.zip
+    splits: [train, valid, test]
+    stretched: true
+    classes: {0: [1000, null], 1: [5000, null], 2: [10000, null], 3: [50000, null]}
+  - name: md
+    source: roboflow/money-detect-v1                 # joeyjhg/money-detect-tiyoc v1 (640x640, 다각형 라벨)
+    path: Datasets/raw/money detect.v1i.yolov8.zip
+    splits: [train, valid, test]
+    stretched: true
+    classes: {0: [1000, B], 3: [50000, F]}           # 1=1000_F 는 동전 이미지의 라벨 오류 1건뿐이라 제외
+  - name: md2
+    source: roboflow/money-detection-v2              # thumbji/money-detection-epkxq v2 (640x640)
+    path: Datasets/raw/Money Detection.v2i.yolov8.zip
+    splits: [train, valid]
+    stretched: true
+    classes: {0: [50000, B], 1: [50000, F], 6: [5000, B], 7: [5000, F],
+              10: [10000, B], 11: [10000, F], 14: [1000, B], 15: [1000, F]}
+
+output:
+  dir: Datasets/processed/normalized
+  review_dir: Datasets/processed/review
+
+references_dir: Preprocessing/references   # 방향 정렬용 기준 템플릿 ({권종}_{F|B}.png)
+
+template:
+  px_per_mm: 4                 # 1mm = 4px → 1000원 544x272, 50000원 616x272
+
+# [4] 1차 품질 필터 (변환 전, 박스 영역 기준)
+pre_filter:
+  min_box_short_side_px: 60    # 너무 작은 지폐
+  border_margin_px: 3          # 이미지 가장자리에 닿은 박스 = 잘린 지폐
+  blur_min_var: 60.0           # 라플라시안 분산 (박스를 긴 변 512px로 맞춘 뒤 측정)
+  brightness_min: 50           # 평균 밝기 (0~255)
+  brightness_max: 225
+  clipped_max_ratio: 0.20      # 거의 검정(<=5) 또는 거의 흰색(>=250) 픽셀 비율
+
+# [5] 영역/모퉁이 검출
+detect:
+  crop_margin: 0.15            # 박스 주변 여백 (박스 크기 대비)
+  work_size: 400               # GrabCut 작업 해상도 (긴 변)
+  grabcut_iters: 4
+
+# [7] 방향 정렬
+orientation:
+  min_margin: 0.05             # 1등과 2등 후보(면/방향) 점수 차가 이보다 작으면 불확실
+  reject_uncertain: true
+  reject_unverified: false     # 기준 템플릿이 없어 검증 못 한 샘플을 버릴지
+  reject_side_conflict: true   # 라벨의 면(또는 단일 지폐 이미지의 파일명 F/B)과 판정이 다르면 버림
+
+# [8] 2차 품질 필터 (변환 후)
+post_filter:
+  min_resolution_ratio: 0.43   # 원본 px/mm(가로/세로 중 낮은 쪽) ÷ 목표 px/mm (분포 확인 후 0.43으로 결정)
+  # |측정 가로세로비 / 실제 비 - 1|. 이 데이터셋은 이미지 자체가 늘어난(stretch) 경우가 있어
+  # 멀쩡한 지폐도 0.4 이상 나오므로 느슨하게 두고, 잘림은 아래 내용 일치도로 잡는다.
+  max_aspect_error: 0.50
+  max_straightness: 0.020      # 테두리 직선 잔차 RMS ÷ 짧은 변 길이 (최댓값)
+  min_fill_ratio: 0.96         # 템플릿에서 지폐 마스크가 차지하는 비율
+  min_content_score: 0.45      # 기준 템플릿과 셀 NCC 평균
+  min_content_cell: 0.0        # 기준 템플릿과 셀 NCC 최솟값
+
+# [8] 화질/색 필터 (변환 후) - 걸리면 버리지 않고 normalized/quarantine/ 에 따로 보관
+# 수집 환경(조명, 화이트밸런스, 카메라)이 일정치 않아 생긴 색조 변화·흐림·뿌옇게 바램
+appearance_filter:
+  max_color_shift: 15.0        # 같은 권종·면 기준 템플릿과 Lab a*b* 평균 차이
+  min_sharpness: 80.0          # 템플릿(마스크 영역) 라플라시안 분산 - 저해상도 확대로 뭉개진 경우
+  min_contrast: 90.0           # 밝기 98백분위 - 2백분위 - 뿌옇게 바랜 경우
+
+# [8.5] 같은 사진 중복 제거 (데이터셋 간 + 같은 원본의 증강 사본)
+# 원본 이름(권종_면_배경_각도_번호)이 같은 샘플끼리 템플릿을 비교해 같은 사진이면 가장 좋은 하나만 남긴다.
+near_duplicate:
+  enabled: true
+  # 기준 템플릿 성분을 뺀 잔차의 NCC. 원본 이름이 같은 쌍을 눈으로 확인한 결과
+  # 0.6 이상은 모두 같은 사진, 0.6 미만부터 다른 사진(일련번호가 다름)이 섞인다.
+  min_similarity: 0.60
+
+# [9] 사람 검수
+review:
+  per_group: 20                # 권종 x 면 그룹별 검수 샘플 수
+  max_reject_rate: 0.05        # 이 비율을 넘으면 필터 임계값 재조정 권고
+  seed: 0
+
+# 기준 템플릿 생성 (build-refs)
+references:
+  samples_per_group: 60
