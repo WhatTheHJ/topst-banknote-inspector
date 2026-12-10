@@ -1,5 +1,5 @@
 # 모듈 1: 지폐 데이터 정규화 설정
-# 상대 경로는 프로젝트 루트(TOPST Project) 기준
+# 상대 경로는 train/ 기준 (데이터는 train/data/)
 
 # 데이터 소스 (YOLO 형식 zip 또는 폴더). 여러 개를 한 번에 처리하고, 데이터셋 간 중복은 [8.5]에서 제거한다.
 #   name:    샘플 이름 앞에 붙는 짧은 데이터셋 표시
@@ -9,34 +9,34 @@
 sources:
   - name: km1
     source: roboflow/korean-money-v1                 # yewon-v80ql/korean-money-lkeay v1
-    path: Datasets/raw/korean money.v1i.yolov8.zip
+    path: data/raw/korean money.v1i.yolov8.zip
     splits: [train, valid]
     classes: {4: [1000, null], 5: [5000, null], 6: [10000, null], 7: [50000, null]}
   - name: org
     source: roboflow/korean-money-origin-label        # sunmooncapstone4p4c-asb5g/korean-money v1 (416x416)
-    path: Datasets/raw/korean-money.v1-origin-label.yolov8.zip
+    path: data/raw/korean-money.v1-origin-label.yolov8.zip
     splits: [train, valid, test]
     stretched: true
     classes: {0: [1000, null], 1: [5000, null], 2: [10000, null], 3: [50000, null]}
   - name: md
     source: roboflow/money-detect-v1                 # joeyjhg/money-detect-tiyoc v1 (640x640, 다각형 라벨)
-    path: Datasets/raw/money detect.v1i.yolov8.zip
+    path: data/raw/money detect.v1i.yolov8.zip
     splits: [train, valid, test]
     stretched: true
     classes: {0: [1000, B], 3: [50000, F]}           # 1=1000_F 는 동전 이미지의 라벨 오류 1건뿐이라 제외
   - name: md2
     source: roboflow/money-detection-v2              # thumbji/money-detection-epkxq v2 (640x640)
-    path: Datasets/raw/Money Detection.v2i.yolov8.zip
+    path: data/raw/Money Detection.v2i.yolov8.zip
     splits: [train, valid]
     stretched: true
     classes: {0: [50000, B], 1: [50000, F], 6: [5000, B], 7: [5000, F],
               10: [10000, B], 11: [10000, F], 14: [1000, B], 15: [1000, F]}
 
 output:
-  dir: Datasets/processed/normalized
-  review_dir: Datasets/processed/review
+  dir: data/processed/normalized
+  review_dir: data/processed/review
 
-references_dir: Preprocessing/references   # 방향 정렬용 기준 템플릿 ({권종}_{F|B}.png)
+references_dir: data/references         # 방향 정렬용 기준 템플릿 ({권종}_{F|B}.png)
 
 template:
   px_per_mm: 4                 # 1mm = 4px → 1000원 544x272, 50000원 616x272

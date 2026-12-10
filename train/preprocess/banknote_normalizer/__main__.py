@@ -1,4 +1,4 @@
-"""CLI 진입점 (Preprocessing 폴더에서 실행).
+"""CLI 진입점 (train/preprocess 폴더에서 실행).
 
   python -m banknote_normalizer build-refs                     # 기준 템플릿 후보 시트 생성
   python -m banknote_normalizer set-ref 10000 F 0              # 시트 보고 방향 후보 선택
