@@ -4,7 +4,7 @@
 | 폴더 | 내용 |
 |---|---|
 | `train/` | 학습·평가셋·ONNX·NPU 변환 |
-| `train/data/` | 데이터 전처리·합성 |
+| `train/preprocess/` | 데이터 전처리·합성 |
 | `aig/` | AI-G 추론·판정·MQTT 발행 |
 | `pi/` | Raspberry Pi 영상 송출 |
 | `d3/` | D3-G 브로커·수신·DB |

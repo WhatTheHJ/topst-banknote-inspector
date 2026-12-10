@@ -1,6 +1,5 @@
 # 데이터 · 모델 · DB (공유 드라이브에 둠)
-train/data/raw/
-train/data/out/
+train/data/
 *.jpg
 *.png
 *.zip
@@ -14,6 +13,7 @@ runs/
 build/
 *.o
 __pycache__/
+.pytest_cache/
 .venv/
 .env
 .vscode/
