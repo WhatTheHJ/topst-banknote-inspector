@@ -124,3 +124,10 @@ camera:
   blur_sigma: [0.0, 1.2]
   motion_blur_prob: 0.15
   noise_sigma: [1.0, 6.0]
+
+# 비지폐 사각형 하드 네거티브 및 배경 방해물 (1단계 오탐 방지)
+negatives:
+  ratio: 0.30              # split 별 양성 샘플 수 대비 비지폐 하드 네거티브 비율 (0.0이면 비활성화)
+  empty_bg_prob: 0.20      # 네거티브 중 순수 배경 비율
+  max_objects: 3           # 네거티브 장면당 비지폐 사각형 물체 최대 개수
+  distractor_prob: 0.35    # 양성(지폐) 이미지 주변 빈 공간에 비지폐 사각형 방해물 추가 확률
