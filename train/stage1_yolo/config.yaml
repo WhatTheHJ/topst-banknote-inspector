@@ -1,0 +1,40 @@
+# 1단계 YOLOv8 Detect 학습 · TOPST AI-G 내보내기 설정
+# 상대 경로는 train/ 기준
+
+data: data/processed/damaged/dataset.yaml
+model: yolov8n.pt          # 정확도 우선 시 yolov8s.pt 로 변경 가능
+project: runs/stage1_yolo
+name: yolov8n_banknote_v1
+
+epochs: 50
+imgsz: 640
+batch: 16
+device: "0"
+workers: 2
+patience: 15
+optimizer: auto
+lr0: 0.01
+seed: 42
+fraction: 1.0
+
+# 지폐 특성 반영 증강: 좌우/상하 반전은 문자·초상을 뒤집어 오답을 유발하므로 반드시 비활성화
+augmentation:
+  fliplr: 0.0
+  flipud: 0.0
+  degrees: 15.0
+  translate: 0.08
+  scale: 0.35
+  perspective: 0.0005
+  mosaic: 0.5
+  mixup: 0.0
+  hsv_h: 0.015
+  hsv_s: 0.4
+  hsv_v: 0.4
+
+export:
+  opset: 12
+  imgsz: 640
+  dynamic: false
+  simplify: true
+  half: false
+  calib_count: 150
