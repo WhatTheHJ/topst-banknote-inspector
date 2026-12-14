@@ -2,6 +2,8 @@
 train/data/
 *.jpg
 *.png
+!train/research_report/assets/*.png
+!train/research_report/assets/*.jpg
 *.zip
 *.pt
 *.onnx
