@@ -9,7 +9,11 @@ train/data/**
 *.pt
 *.onnx
 *.so
+*.enlight
+*.tar.gz
 runs/
+exports/
+snapshots/
 *.db
 
 # 빌드 · 환경
@@ -17,7 +21,9 @@ build/
 *.o
 __pycache__/
 .pytest_cache/
+.ultralytics/
 .venv/
+.venv*/
 .env
 .vscode/
 .idea/
