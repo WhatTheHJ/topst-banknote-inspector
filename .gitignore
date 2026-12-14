@@ -5,6 +5,8 @@ train/data/**
 !train/data/**/.gitkeep
 *.jpg
 *.png
+!train/research_report/assets/*.png
+!train/research_report/assets/*.jpg
 *.zip
 *.pt
 *.onnx
