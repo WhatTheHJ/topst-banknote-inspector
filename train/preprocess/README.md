@@ -22,6 +22,7 @@ train/data/
 ```
 pip install -r requirements.txt
 python -m banknote_normalizer run
+python extract_real_backgrounds.py --max-images 200                   # 선택: 실물 배경 → data/backgrounds/
 python -m damage_generator run [--fraction 0.01] [--overwrite]   # 손상 합성 (설정: configs/damage.yaml)
 python -m damage_generator preview [--split train]               # 검수 시트 → processed/review/
 python -m pytest tests
@@ -36,5 +37,6 @@ python -m pytest tests
 - 손상 없음 약 25% = 합성 + 실제 촬영 사진(`real_intact`, 원본 zip 에서 다시 읽음). test 는 판정(full/half/void)을 1/3씩 맞춘다.
 - 탄화 띠는 남은 면적에 포함한다 (떨어져 나간 부분만 제거).
 - split 은 원본 사진 단위로 나눠서 같은 원본의 변형이 train/val/test 에 섞이지 않는다.
-- 출력: `images/{split}/*.jpg` (640x480 장면), `masks/{split}/*.png` (남은 지폐 영역), `labels/{split}.jsonl`, `summary.json`.
+- 비지폐 사각형 하드 네거티브(`negatives.ratio`)와 지폐 주변 방해물(`distractor_prob`)을 함께 합성해 1단계 오탐을 줄인다 (`neg_*` 샘플은 0바이트 빈 YOLO 라벨).
+- 출력: `images/{split}/*.jpg` (640x480 장면), `masks/{split}/*.png` (남은 지폐 영역), `labels/{split}/*.txt` (YOLO Detect 라벨), `labels/{split}.jsonl`, `dataset.yaml`, `summary.json`.
   면적비 정답(`area_ratio`)은 템플릿 좌표계에서 계산한 값이다.
