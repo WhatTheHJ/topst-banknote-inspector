@@ -1,187 +1,184 @@
-"""Serve a USB camera or evaluation photos on a shared MJPEG URL."""
-
+Connecting to 10.10.16.131:5000...
+Connection error: [Errno 113] No route to host
+Retrying in 1.0 seconds
+Connecting to 10.10.16.131:5000...
+Connection error: [Errno 113] No route to host
+Retrying in 2.0 seconds
+Connecting to 10.10.16.131:5000...
+Connection error: [Errno 113] No route to host
+Retrying in 4.0 seconds
+Connecting to 10.10.16.131:5000...
+Connection error: [Errno 113] No route to host
+Retrying in 5.0 seconds
+^CStreaming stopped
+pi5@pi06:~/banknote_stream $ python3 -c "from pathlib import Path; p=Path('stream.py'); p.write_text(p.read_text().replace('10.10.16.121','10.10.16.131'))"
+pi5@pi06:~/banknote_stream $ grep -n 'aig-ip' stream.py
+32:    parser.add_argument("--aig-ip", default="10.10.16.131")
+pi5@pi06:~/banknote_stream $ cat stream.py
 import argparse
-from urllib.parse import quote
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import socket
+import struct
+import time
 from pathlib import Path
-from threading import Condition, Thread
-from time import monotonic, sleep
 
 import cv2
 import numpy as np
 
 
-class LatestFrame:
-    def __init__(self):
-        self.changed = Condition()
-        self.sequence = 0
-        self.frame = None
-
-    def publish(self, jpeg, sample_id, sample_name):
-        with self.changed:
-            self.sequence += 1
-            self.frame = (self.sequence, jpeg, sample_id, sample_name)
-            self.changed.notify_all()
-
-    def wait_after(self, sequence):
-        with self.changed:
-            if self.changed.wait_for(lambda: self.sequence > sequence, timeout=5):
-                return self.frame
-            return None
-
-
-def handler_for(frames):
-    class StreamHandler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            if self.path == "/":
-                page = b'<!doctype html><title>Banknote camera</title><img src="/stream.mjpg" alt="Banknote stream">'
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(page)))
-                self.end_headers()
-                self.wfile.write(page)
-                return
-
-            if self.path != "/stream.mjpg":
-                self.send_error(404)
-                return
-
-            self.send_response(200)
-            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.connection.settimeout(5)
-            sequence = 0
-
-            try:
-                while packet := frames.wait_after(sequence):
-                    sequence, jpeg, sample_id, sample_name = packet
-
-                    headers = [
-                        "--frame",
-                        "Content-Type: image/jpeg",
-                        f"Content-Length: {len(jpeg)}",
-                    ]
-
-                    if sample_id is not None:
-                        headers.append(f"X-Sample-Id: {sample_id}")
-
-                    # Send original evaluation image filename
-                    if sample_name is not None:
-                        headers.append(f"X-Sample-Name: {quote(sample_name)}")
-
-                    self.wfile.write(("\r\n".join(headers) + "\r\n\r\n").encode("ascii"))
-                    self.wfile.write(jpeg)
-                    self.wfile.write(b"\r\n")
-
-            except (ConnectionError, TimeoutError):
-                pass
-
-    return StreamHandler
-
-
 def load_photos(folder):
-    paths = sorted(
-        path for path in folder.iterdir()
-        if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png"}
-    )
-
-    if not paths:
-        raise ValueError("No JPG or PNG files found in the photos directory.")
-
     photos = []
 
-    for path in paths:
-        data = np.frombuffer(path.read_bytes(), dtype=np.uint8)
-        photo = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    for path in sorted(folder.iterdir()):
+        if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png"}:
+            data = np.frombuffer(path.read_bytes(), dtype=np.uint8)
+            frame = cv2.imdecode(data, cv2.IMREAD_COLOR)
 
-        if photo is None:
-            raise ValueError(f"Cannot read photo: {path}")
+            if frame is not None:
+                photos.append((frame, path.name))
 
-        # Store image and original filename
-        photos.append((photo, path.name))
-        print(f"Sample {len(photos)}: {path.name}")
+    if not photos:
+        raise ValueError("No evaluation photos found.")
 
     return photos
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    source = parser.add_mutually_exclusive_group()
+    parser = argparse.ArgumentParser()
 
-    source.add_argument("--camera", type=int, help="USB camera index (default: 0)")
-    source.add_argument("--photos", type=Path, help="Directory of evaluation JPG or PNG files")
+    parser.add_argument("--aig-ip", default="10.10.16.131")
+    parser.add_argument("--port", type=int, default=5000)
+    parser.add_argument("--cam", choices=["cam1", "cam2"], default="cam1")
+    parser.add_argument("--fps", type=int, default=15)
+
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--camera", type=int, default=0)
+    source.add_argument("--photos", type=Path)
 
     parser.add_argument("--photo-seconds", type=float, default=3)
-    parser.add_argument("--fps", type=int, default=15, help="Target stream frame rate (default: 15)")
-    parser.add_argument("--port", type=int, default=8080)
 
     args = parser.parse_args()
 
-    if args.photo_seconds <= 0:
-        parser.error("--photo-seconds must be positive")
-
-    if args.fps <= 0:
-        parser.error("--fps must be positive")
-
-    frame_interval = 1 / args.fps
+    if args.fps <= 0 or args.photo_seconds <= 0:
+        parser.error("FPS and photo seconds must be positive")
 
     camera = None
+    photos = None
 
     if args.photos is not None:
         photos = load_photos(args.photos)
     else:
-        camera = cv2.VideoCapture(args.camera if args.camera is not None else 0)
+        camera = cv2.VideoCapture(args.camera, cv2.CAP_V4L2)
+        camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
         if not camera.isOpened():
             camera.release()
-            parser.exit(1, "Could not open the USB camera. Check its connection or camera index.\n")
+            raise RuntimeError("Could not open camera")
 
-    frames = LatestFrame()
+    seq = 0
+    backoff = 1.0
+    period = 1.0 / args.fps
+    start = time.monotonic()
 
     try:
-        with ThreadingHTTPServer(("0.0.0.0", args.port), handler_for(frames)) as server:
-            worker = Thread(target=server.serve_forever, daemon=True)
-            worker.start()
-
-            print(f"Open http://<raspberry-pi-ip>:{args.port}/ on the same network.")
-
-            start = monotonic()
-
+        while True:
             try:
-                while True:
-                    tick = monotonic()
+                print(f"Connecting to {args.aig_ip}:{args.port}...")
 
-                    if camera is None:
-                        index = int((tick - start) / args.photo_seconds) % len(photos)
+                with socket.create_connection(
+                    (args.aig_ip, args.port), timeout=5.0
+                ) as sock:
 
-                        frame, sample_name = photos[index]
-                        sample_id = index + 1
+                    sock.setsockopt(
+                        socket.IPPROTO_TCP, socket.TCP_NODELAY, 1
+                    )
+                    sock.setsockopt(
+                        socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1
+                    )
 
-                    else:
-                        ok, frame = camera.read()
+                    print(f"{args.cam} connected")
 
-                        if not ok:
-                            raise RuntimeError("Could not read a frame from the camera.")
-
+                    while True:
+                        tick = time.monotonic()
                         sample_id = None
                         sample_name = None
 
-                    ok, jpeg = cv2.imencode(".jpg", frame)
+                        if photos is not None:
+                            index = int(
+                                (tick - start) / args.photo_seconds
+                            ) % len(photos)
 
-                    if not ok:
-                        raise RuntimeError("Could not encode a JPEG frame.")
+                            frame, sample_name = photos[index]
+                            sample_id = index + 1
+                        else:
+                            ok, frame = camera.read()
 
-                    frames.publish(jpeg.tobytes(), sample_id, sample_name)
+                            if not ok:
+                                time.sleep(0.05)
+                                continue
 
-                    sleep(max(0, frame_interval - (monotonic() - tick)))
+                        ts = time.time()
 
-            except KeyboardInterrupt:
-                pass
+                        if frame.shape[:2] != (480, 640):
+                            frame = cv2.resize(frame, (640, 480))
 
-            finally:
-                server.shutdown()
-                worker.join()
+                        ok, encoded = cv2.imencode(
+                            ".jpg",
+                            frame,
+                            [cv2.IMWRITE_JPEG_QUALITY, 85]
+                        )
+
+                        if not ok:
+                            continue
+
+                        jpeg = encoded.tobytes()
+
+                        header = {
+                            "cam": args.cam,
+                            "seq": seq,
+                            "ts": round(ts, 3),
+                            "w": frame.shape[1],
+                            "h": frame.shape[0],
+                            "jpeg_len": len(jpeg)
+                        }
+
+                        if sample_name is not None:
+                            header["sample_id"] = sample_id
+                            header["sample_name"] = sample_name
+
+                        hdr = json.dumps(header).encode("utf-8")
+
+                        if len(hdr) > 4096 or len(jpeg) > 2097152:
+                            continue
+
+                        packet = (
+                            struct.pack("!4sI", b"MNDT", len(hdr))
+                            + hdr
+                            + jpeg
+                        )
+
+                        sock.sendall(packet)
+                        seq += 1
+                        backoff = 1.0
+
+                        if seq % args.fps == 0:
+                            print(f"{args.cam}: {seq} frames sent")
+
+                        time.sleep(
+                            max(0, period - (time.monotonic() - tick))
+                        )
+
+            except OSError as e:
+                print(f"Connection error: {e}")
+                print(f"Retrying in {backoff} seconds")
+
+                time.sleep(backoff)
+                backoff = min(backoff * 2, 5.0)
+
+    except KeyboardInterrupt:
+        print("Streaming stopped")
 
     finally:
         if camera is not None:
@@ -189,4 +186,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main() 
+    main()
