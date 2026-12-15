@@ -1,20 +1,3 @@
-Connecting to 10.10.16.131:5000...
-Connection error: [Errno 113] No route to host
-Retrying in 1.0 seconds
-Connecting to 10.10.16.131:5000...
-Connection error: [Errno 113] No route to host
-Retrying in 2.0 seconds
-Connecting to 10.10.16.131:5000...
-Connection error: [Errno 113] No route to host
-Retrying in 4.0 seconds
-Connecting to 10.10.16.131:5000...
-Connection error: [Errno 113] No route to host
-Retrying in 5.0 seconds
-^CStreaming stopped
-pi5@pi06:~/banknote_stream $ python3 -c "from pathlib import Path; p=Path('stream.py'); p.write_text(p.read_text().replace('10.10.16.121','10.10.16.131'))"
-pi5@pi06:~/banknote_stream $ grep -n 'aig-ip' stream.py
-32:    parser.add_argument("--aig-ip", default="10.10.16.131")
-pi5@pi06:~/banknote_stream $ cat stream.py
 import argparse
 import json
 import socket
