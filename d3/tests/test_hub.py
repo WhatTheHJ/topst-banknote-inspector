@@ -50,6 +50,13 @@ class HubTest(unittest.TestCase):
         self.assertEqual(json.loads(row["box"]), [0.2, 0.3, 0.7, 0.6])
         self.assertEqual((self.snap / "cam1-100-0001.jpg").read_bytes(), JPEG)
 
+    def test_status_logged_on_change_only(self):
+        with self.assertLogs("hub", "INFO") as logs:
+            for online in (True, True, False, False, True):
+                self.send({"online": online}, "aig/status")
+        self.assertEqual([r.getMessage() for r in logs.records],
+                         ["AI-G 온라인", "AI-G 오프라인", "AI-G 온라인"])
+
     def test_duplicate(self):
         self.send(enter())
         self.send(enter())
