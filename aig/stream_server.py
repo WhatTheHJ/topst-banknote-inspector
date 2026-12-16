@@ -30,23 +30,36 @@ class FrameSlot:
     recv_ts: float
 
 
-def _recv_exact(sock: socket.socket, nbytes: int, stop_event: threading.Event, allow_idle_timeout: bool = False) -> bytes | None:
+def _recv_exact(
+    sock: socket.socket,
+    nbytes: int,
+    stop_event: threading.Event,
+    allow_idle_timeout: bool = False,
+    max_mid_packet_timeouts: int = 5,
+) -> bytes | None:
     """Read exact `nbytes` from `sock`; returns None on EOF, stop, or protocol timeout."""
     chunks: list[bytes] = []
     remaining = nbytes
+    timeouts = 0
     while remaining > 0:
         if stop_event.is_set():
             return None
         try:
             chunk = sock.recv(remaining)
         except socket.timeout:
-            if allow_idle_timeout and remaining == nbytes and not stop_event.is_set():
+            if stop_event.is_set():
+                return None
+            if allow_idle_timeout and remaining == nbytes:
+                continue
+            timeouts += 1
+            if timeouts < max_mid_packet_timeouts:
                 continue
             return None
         except OSError:
             return None
         if not chunk:
             return None
+        timeouts = 0
         chunks.append(chunk)
         remaining -= len(chunk)
     return b"".join(chunks)

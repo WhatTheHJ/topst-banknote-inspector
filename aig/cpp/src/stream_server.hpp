@@ -164,19 +164,27 @@ private:
     size_t rr_idx_ = 0;
 
     static bool recv_exact(int fd, uint8_t* dst, size_t nbytes,
-                           const std::atomic<bool>& stop_flag, bool allow_idle_timeout) {
+                           const std::atomic<bool>& stop_flag, bool allow_idle_timeout,
+                           int max_mid_packet_timeouts = 5) {
         size_t got = 0;
+        int timeouts = 0;
         while (got < nbytes) {
             if (stop_flag.load()) return false;
             ssize_t n = ::recv(fd, dst + got, nbytes - got, 0);
             if (n > 0) {
                 got += static_cast<size_t>(n);
+                timeouts = 0;
                 continue;
             }
             if (n == 0) return false;
             if (errno == EINTR) continue;
-            if ((errno == EAGAIN || errno == EWOULDBLOCK) && allow_idle_timeout && got == 0) {
-                continue;
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                if (allow_idle_timeout && got == 0) {
+                    continue;
+                }
+                if (++timeouts < max_mid_packet_timeouts) {
+                    continue;
+                }
             }
             return false;
         }
@@ -204,6 +212,8 @@ private:
         int yes = 1;
         ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
         ::setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &yes, sizeof(yes));
+        int rcvbuf = 256 * 1024;
+        ::setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
         timeval tv{1, 0};
         ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 

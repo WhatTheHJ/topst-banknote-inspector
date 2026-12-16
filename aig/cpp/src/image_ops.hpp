@@ -39,7 +39,8 @@ inline bool decode_jpeg_rgb(const uint8_t* jpeg_data, size_t jpeg_len,
 }
 
 inline void resize_rgb_bilinear(const uint8_t* src, int src_w, int src_h,
-                                uint8_t* dst, int dst_w, int dst_h, int dst_stride_bytes) {
+                                uint8_t* dst, int dst_w, int dst_h, int dst_stride_bytes,
+                                bool swap_rb = false) {
     const float scale_x = static_cast<float>(src_w) / static_cast<float>(dst_w);
     const float scale_y = static_cast<float>(src_h) / static_cast<float>(dst_h);
 
@@ -75,7 +76,8 @@ inline void resize_rgb_bilinear(const uint8_t* src, int src_w, int src_h,
 
             for (int c = 0; c < 3; ++c) {
                 float v = w00 * p00[c] + w01 * p01[c] + w10 * p10[c] + w11 * p11[c];
-                out_row[dx * 3 + c] = static_cast<uint8_t>(std::min(255.0f, std::max(0.0f, v + 0.5f)));
+                int out_c = swap_rb ? (2 - c) : c;
+                out_row[dx * 3 + out_c] = static_cast<uint8_t>(std::min(255.0f, std::max(0.0f, v + 0.5f)));
             }
         }
     }
@@ -83,7 +85,7 @@ inline void resize_rgb_bilinear(const uint8_t* src, int src_w, int src_h,
 
 inline void letterbox_rgb24(const uint8_t* src_rgb, int orig_w, int orig_h,
                             uint8_t* dst_rgb, int dst_w, int dst_h, int aligned_dst_w,
-                            uint8_t pad_val = 114) {
+                            uint8_t pad_val = 114, bool swap_rb = false) {
     const int dst_stride = aligned_dst_w * 3;
     std::memset(dst_rgb, pad_val, static_cast<size_t>(dst_stride) * dst_h);
 
@@ -95,7 +97,7 @@ inline void letterbox_rgb24(const uint8_t* src_rgb, int orig_w, int orig_h,
     const int top = (dst_h - new_h) / 2;
 
     uint8_t* roi_dst = dst_rgb + static_cast<size_t>(top) * dst_stride + static_cast<size_t>(left) * 3;
-    resize_rgb_bilinear(src_rgb, orig_w, orig_h, roi_dst, new_w, new_h, dst_stride);
+    resize_rgb_bilinear(src_rgb, orig_w, orig_h, roi_dst, new_w, new_h, dst_stride, swap_rb);
 }
 
 inline std::array<float, 4> unletterbox_box(float bx1, float by1, float bx2, float by2,

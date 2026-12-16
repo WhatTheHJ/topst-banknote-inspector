@@ -51,7 +51,7 @@ public:
             engine_ = std::make_unique<MockNpuEngine>(cfg_.imgsz);
         } else {
             engine_ = std::make_unique<TcNdNpuEngine>(
-                cfg_.model_dir, npu_cluster_, cfg_.so_file, cfg_.cmd_file, cfg_.param_file);
+                cfg_.model_dir, npu_cluster_, cfg_.so_file, cfg_.cmd_file, cfg_.param_file, cfg_.bgr_input);
         }
 
         for (const auto& cam : cfg_.cameras) {
@@ -329,7 +329,7 @@ private:
         if (!reload_dir.empty() && !use_mock_) {
             try {
                 auto next_engine = std::make_unique<TcNdNpuEngine>(
-                    reload_dir, npu_cluster_, cfg_.so_file, cfg_.cmd_file, cfg_.param_file);
+                    reload_dir, npu_cluster_, cfg_.so_file, cfg_.cmd_file, cfg_.param_file, cfg_.bgr_input);
                 {
                     std::lock_guard<std::mutex> lk(engine_mu_);
                     engine_ = std::move(next_engine);
@@ -354,6 +354,7 @@ int main(int argc, char** argv) {
     bool use_mock = false;
     bool no_mqtt = false;
     bool enable_det = true;
+    bool force_bgr = false;
     int npu_cluster = 0;
 
     for (int i = 1; i < argc; ++i) {
@@ -366,11 +367,13 @@ int main(int argc, char** argv) {
             no_mqtt = true;
         } else if (arg == "--no-det") {
             enable_det = false;
+        } else if (arg == "--bgr") {
+            force_bgr = true;
         } else if (arg == "--npu-cluster" && i + 1 < argc) {
             npu_cluster = std::atoi(argv[++i]);
         } else if (arg == "--help" || arg == "-h") {
             std::printf(
-                "Usage: %s [--config path] [--mock] [--no-mqtt] [--no-det] [--npu-cluster 0|1]\n",
+                "Usage: %s [--config path] [--mock] [--no-mqtt] [--no-det] [--bgr] [--npu-cluster 0|1]\n",
                 argv[0]);
             return 0;
         } else {
@@ -381,6 +384,7 @@ int main(int argc, char** argv) {
 
     try {
         aig::AigConfig cfg = aig::AigConfig::load(config_path);
+        if (force_bgr) cfg.bgr_input = true;
         aig::AigServerApp app(std::move(cfg), use_mock, no_mqtt, enable_det, npu_cluster);
         app.run();
         return 0;

@@ -41,18 +41,19 @@ struct CameraParams {
 
 struct AigConfig {
     std::string schema_version = SCHEMA_VERSION;
-    std::string team = "team01";
+    std::string team = "smtm";
     std::string d3_ip = "10.10.16.101";
     int mqtt_port = 1883;
     int aig_stream_port = 5000;
     std::vector<std::string> cameras = {"cam1", "cam2"};
 
-    std::string model_dir = "/home/root/aig_stage1_v8n_512/";
+    std::string model_dir = "/home/root/smtm_v8n_512_ft/";
     std::string so_file = "net.so";
     std::string cmd_file;
     std::string param_file;
     int imgsz = 512;
     double iou = 0.45;
+    bool bgr_input = false;
     CameraParams default_params;
 
     double cam_timeout_sec = 3.0;
@@ -77,7 +78,7 @@ struct AigConfig {
         JsonValue root = parse_json(oss.str());
 
         cfg.schema_version = root.get_string("schema_version", SCHEMA_VERSION);
-        cfg.team = root.get_string("team", "team01");
+        cfg.team = root.get_string("team", root.get_string("SMTM_TEAM", "smtm"));
 
         if (const auto* net = root.get("network")) {
             cfg.d3_ip = net->get_string("d3_ip", "10.10.16.101");
@@ -99,6 +100,7 @@ struct AigConfig {
             cfg.param_file = s1->get_string("param_file", "");
             cfg.imgsz = s1->get_int("imgsz", 512);
             cfg.iou = s1->get_double("iou", 0.45);
+            cfg.bgr_input = s1->get_bool("bgr_input", false);
             cfg.default_params.conf = s1->get_double("conf", 0.60);
             cfg.default_params.need = s1->get_int("need", 3);
             cfg.default_params.miss = s1->get_int("miss", 5);

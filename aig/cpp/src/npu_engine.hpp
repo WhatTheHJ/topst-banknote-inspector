@@ -64,8 +64,9 @@ public:
                   int cluster_idx = 0,
                   const std::string& so_hint = "net.so",
                   const std::string& cmd_hint = "",
-                  const std::string& param_hint = "")
-        : model_dir_(model_dir), cluster_idx_(cluster_idx) {
+                  const std::string& param_hint = "",
+                  bool bgr_input = false)
+        : model_dir_(model_dir), cluster_idx_(cluster_idx), bgr_input_(bgr_input) {
         load_library();
         resolve_files(so_hint, cmd_hint, param_hint);
 
@@ -128,7 +129,7 @@ public:
         }
 
         letterbox_rgb24(rgb, orig_w, orig_h, reinterpret_cast<uint8_t*>(dst),
-                        nn_w_, nn_h_, aligned_w_, 114);
+                        nn_w_, nn_h_, aligned_w_, 114, bgr_input_);
 
         npu_err_bits_t err_status{};
         npu_perf_t perf{};
@@ -171,6 +172,7 @@ public:
 private:
     std::string model_dir_;
     int cluster_idx_ = 0;
+    bool bgr_input_ = false;
     std::string so_path_;
     std::string cmd_path_;
     std::string param_path_;
