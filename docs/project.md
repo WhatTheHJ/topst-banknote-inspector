@@ -85,6 +85,20 @@
 | `source` | 문자 | 선택 | - | 평가셋 파일 이름(Pi 헤더의 `sample_name`). 카메라 입력이면 `camera` |
 | `model_ver` | 문자 | 선택 | - | 1단계 모델 버전. 없으면 D3-G가 IF-05의 `model`로 채움 |
 
+### 3-4. 2단계 결과 메시지 (IF-04)
+| 항목 | 형식 | 설명 |
+|---|---|---|
+| `schema_version` | 문자 | `"1.0"` |
+| `id`, `cam`, `label` | 문자 | 판정한 `enter`의 값 그대로 |
+| `face_value` | 정수 | 액면가 (원) |
+| `remaining_ratio` | 실수 또는 null | 잔존 면적 비율 0 ~ 1 |
+| `refund_grade` | 문자 | `full` / `half` / `void` / `error` |
+| `refund_amount` | 정수 또는 null | 환불액 (원) |
+| `stage2_ms` | 실수 또는 null | 2단계 처리 시간 (ms) |
+| `ts` | 실수 | 판정 시각 (D3-G 시계) |
+
+`error`(판정 실패)이면 비율, 환불액, 처리 시간은 null이다.
+
 ---
 
 ## 4. DB

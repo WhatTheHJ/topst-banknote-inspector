@@ -37,3 +37,18 @@ class EventDB:
             (cam, cls_id, ts),
         ).fetchone()
         return found[0] if found else None
+
+    def next_wait(self):
+        """2단계 추론을 기다리는 가장 오래된 enter. 없으면 None."""
+        cur = self.conn.execute(
+            "SELECT id, cam, label, box, face_value FROM events "
+            "WHERE kind = 'enter' AND refund_grade = 'wait' ORDER BY recv_ts LIMIT 1")
+        row = cur.fetchone()
+        return dict(zip([c[0] for c in cur.description], row)) if row else None
+
+    def set_result(self, event_id, result):
+        with self.conn:
+            self.conn.execute(
+                "UPDATE events SET remaining_ratio = :remaining_ratio, refund_grade = :refund_grade, "
+                "refund_amount = :refund_amount, stage2_ms = :stage2_ms WHERE id = :id",
+                {**result, "id": event_id})
