@@ -1,0 +1,16 @@
+[Unit]
+Description=TOPST AI-G Native C++ Stage 1 Inference Server (SMTM ICD v1.0)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/root
+Environment=LD_LIBRARY_PATH=/opt/mqtt:/usr/lib
+ExecStart=/home/root/aig_server --config /home/root/config.json
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

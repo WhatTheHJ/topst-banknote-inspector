@@ -1,0 +1,16 @@
+[Unit]
+Description=TOPST AI-G Banknote Stage 1 Inference Server (SMTM ICD v1.0)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/root/topst-banknote-inspector
+ExecStart=/usr/bin/python3 -m aig.aig_server --config /home/root/topst-banknote-inspector/aig/config.example.json --backend auto
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
