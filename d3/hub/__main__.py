@@ -27,6 +27,7 @@ class Hub:
         self.snap_dir = Path(snap_dir)
         self.snap_dir.mkdir(parents=True, exist_ok=True)
         self.stage1_model = None   # AI-G status가 알려 준 현재 모델
+        self.aig_online = None     # 직전 AI-G 상태. 아직 모르면 None
 
     def on_connect(self, client, *_):
         log.info("브로커 접속 %s", BROKER)
@@ -49,8 +50,14 @@ class Hub:
     def handle_status(self, msg):
         if not isinstance(msg, dict):
             raise ValueError("JSON 객체가 아님")
-        if msg.get("online") is False:
-            log.warning("AI-G 오프라인")
+        online = msg.get("online")
+        # 5초마다 오는 메시지라 상태가 바뀔 때만 남긴다
+        if isinstance(online, bool) and online != self.aig_online:
+            self.aig_online = online
+            if online:
+                log.info("AI-G 온라인")
+            else:
+                log.warning("AI-G 오프라인")
         self.stage1_model = msg.get("model") or self.stage1_model
 
     def handle_event(self, msg, cam):
