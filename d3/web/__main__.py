@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .live import Live
 
-TEAM = os.environ.get("SMTM_TEAM", "team01")   # 토픽 접두어. AI-G와 같아야 한다
+TEAM = os.environ.get("SMTM_TEAM", "smtm")   # 토픽 접두어. AI-G와 같아야 한다
 BROKER = os.environ.get("SMTM_BROKER", "127.0.0.1")
 # root로 실행해도 허브(topst 계정)의 DB를 읽도록 ~ 대신 전체 경로를 쓴다
 DB_PATH = Path(os.environ.get("SMTM_DB", "/home/topst/smtm/data/smtm.db"))
