@@ -7,7 +7,8 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-DB_PATH = Path(os.environ.get("SMTM_DB", "~/smtm/data/smtm.db")).expanduser()
+# root로 실행해도 허브(topst 계정)의 DB를 읽도록 ~ 대신 전체 경로를 쓴다
+DB_PATH = Path(os.environ.get("SMTM_DB", "/home/topst/smtm/data/smtm.db"))
 PORT = int(os.environ.get("SMTM_WEB_PORT", "8000"))
 STATIC = Path(__file__).resolve().parent / "static"
 COLUMNS = ("id, cam, ts, conf, infer_ms, face_value, "

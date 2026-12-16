@@ -12,7 +12,7 @@
 |---|---|---|
 | `SMTM_TEAM` | `smtm` | 토픽 접두어. AI-G와 같아야 한다 |
 | `SMTM_BROKER` | `127.0.0.1` | 브로커 주소 |
-| `SMTM_DB` | `~/smtm/data/smtm.db` | DB 파일. 사진은 같은 폴더의 `snap/{id}.jpg` |
+| `SMTM_DB` | `~/smtm/data/smtm.db` | DB 파일. 사진은 같은 폴더의 `snap/{id}.jpg`. 대시보드 기본값은 `/home/topst/smtm/data/smtm.db` |
 | `SMTM_WEB_PORT` | `8000` | 대시보드 포트 |
 
 ## 대시보드 실행
