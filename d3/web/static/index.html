@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지폐 판정 대시보드</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Show Me The Money</h1>
+  <dl id="status"></dl>
+</header>
+
+<main>
+  <section id="latest" aria-live="polite" aria-label="최근 판정"></section>
+
+  <section id="camera" aria-label="실시간 영상">
+    <!-- 연결 시 이 svg를 <img src="http://PI_IP:8080/stream.mjpg"> 로 바꾼다 -->
+    <svg viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" role="img" aria-label="카메라 화면 자리 (예시 그림)">
+      <rect width="640" height="480" fill="#2b2d2c"/>
+      <path d="M0 0H640V120L0 330Z" fill="#343735"/>
+      <g transform="rotate(-5 320 240)">
+        <path d="M106 158H538V312L500 322L478 352H106Z" fill="#171918"/>
+        <path d="M98 146H530V296L494 306L470 338H98Z" fill="#e3bd55"/>
+        <path d="M98 146H240V338H98Z" fill="#edcd75"/>
+        <circle cx="390" cy="242" r="62" fill="#cfa23a"/>
+        <circle cx="390" cy="242" r="44" fill="#dcb34a"/>
+        <path d="M122 172H214M122 190H186M122 312H230" stroke="#8d6a17" stroke-width="7"/>
+      </g>
+    </svg>
+    <p id="cameraState"></p>
+  </section>
+
+  <section id="totals" aria-label="누적"></section>
+
+  <section id="history" aria-label="판정 이력">
+    <h2>판정 이력</h2>
+    <div class="scroll" tabindex="0">
+      <table>
+        <thead><tr><th>시각</th><th>권종</th><th class="n">남은 면적</th><th>판정</th><th class="n">금액</th><th class="n extra">신뢰도</th><th class="n extra">추론</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- 디자인 확인용. 기능 연결 때 이 footer와 mock.js를 지운다 -->
+<footer id="preview"><span>예시 데이터 · 화면 상태 미리보기</span></footer>
+
+<script src="app.js"></script>
+<script src="mock.js"></script>
+</body>
+</html>
