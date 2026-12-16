@@ -13,29 +13,26 @@
 </header>
 
 <main>
-  <section id="latest" aria-live="polite" aria-label="최근 판정"></section>
-
-  <section id="camera" aria-label="실시간 영상">
-    <img id="cameraImage" alt="">
-    <p id="cameraState" role="status">영상 연결하는 중</p>
-  </section>
-
-  <section id="totals" aria-label="누적"></section>
+  <!-- 은행별 칸은 config.js의 NODES를 보고 app.js가 만든다 -->
+  <div id="lanes"></div>
 
   <section id="history" aria-label="판정 이력">
     <h2>판정 이력</h2>
     <div class="scroll" tabindex="0">
       <table>
-        <thead><tr><th>시각</th><th>권종</th><th class="n">남은 면적</th><th>판정</th><th class="n">금액</th><th class="n extra">신뢰도</th><th class="n extra">추론</th></tr></thead>
+        <thead><tr><th>시각</th><th>은행</th><th>권종</th><th class="n">남은 면적</th><th>판정</th><th class="n">금액</th><th class="n extra">신뢰도</th><th class="n extra">추론</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
     </div>
   </section>
+
+  <section id="totals" aria-label="은행별 누적"></section>
 </main>
 
 <!-- 디자인 확인용. 기능 연결 때 이 footer와 mock.js를 지운다 -->
-<footer id="preview"><span>예시 데이터 · 화면 상태 미리보기</span></footer>
+<footer id="preview"><span>예시 판정 · 화면 상태 미리보기</span></footer>
 
+<script src="config.js"></script>
 <script src="app.js"></script>
 <script src="camera.js"></script>
 <script src="mock.js"></script>
