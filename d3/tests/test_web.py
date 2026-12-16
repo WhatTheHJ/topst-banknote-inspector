@@ -3,9 +3,11 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 from hub.db import EventDB
 from web.__main__ import summary
+from web.live import Live
 
 
 class SummaryTest(unittest.TestCase):
@@ -42,6 +44,32 @@ class SummaryTest(unittest.TestCase):
         with self.assertRaises(sqlite3.Error):
             summary(self.path)
         self.assertFalse(self.path.exists())
+
+
+class LiveTest(unittest.TestCase):
+    def setUp(self):
+        self.live = Live("team01")
+
+    def send(self, topic, payload):
+        self.live.on_message(None, None, SimpleNamespace(topic=f"team01/{topic}", payload=payload))
+
+    def test_frame(self):
+        self.assertIsNone(self.live.wait_frame("cam1", None, 0))
+        self.send("cam1/frame", b"one")
+        self.assertEqual(self.live.wait_frame("cam1", None, 0), (1, b"one"))
+        self.assertIsNone(self.live.wait_frame("cam1", 1, 0))
+        self.assertIsNone(self.live.wait_frame("cam2", None, 0))
+        self.send("cam1/frame", b"two")
+        self.assertEqual(self.live.wait_frame("cam1", 1, 0), (2, b"two"))
+
+    def test_status(self):
+        self.live.connected = True
+        self.send("aig/status", b'{"online": true}')
+        with self.assertLogs("web", "WARNING"):
+            self.send("cam1/status", b"{")
+        self.assertEqual(self.live.summary()["status"], {"aig": {"online": True}})
+        self.live.on_disconnect()
+        self.assertEqual(self.live.summary(), {"connected": False, "status": {}})
 
 
 if __name__ == "__main__":

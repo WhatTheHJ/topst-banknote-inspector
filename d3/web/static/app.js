@@ -1,4 +1,4 @@
-// DB(events)의 판정을 1초마다 읽어 화면에 그린다. 서버는 web/__main__.py
+// DB(events)의 판정과 장치 상태를 1초마다 읽어 화면에 그린다. 서버는 web/__main__.py
 const $ = id => document.getElementById(id);
 const GRADE = { full: "전액", half: "반액", void: "무효", error: "판정 불가", wait: "판정 중" };
 const DENOM = { 1000: "1천원권", 5000: "5천원권", 10000: "1만원권", 50000: "5만원권" };
@@ -25,8 +25,17 @@ $("lanes").innerHTML = NODES.map(n => `
     <div class="detail"></div>
   </section>`).join("");
 
-function renderStatus(connected) {
-  $("status").innerHTML = `<div><dt>판정 DB</dt><dd class="${connected ? "" : "bad"}">${connected ? "연결됨" : "연결 끊김"}</dd></div>`;
+function renderStatus(data) {
+  const item = (name, value, bad) => `<div><dt>${name}</dt><dd class="${bad ? "bad" : ""}">${esc(value)}</dd></div>`;
+  if (!data) { $("status").innerHTML = item("대시보드 서버", "연결 끊김", true); return; }
+  const { connected, status } = data.mqtt, aig = status.aig, online = Boolean(aig?.online);
+  const up = NODES.filter(n => online && status[n.cam]?.online).length;
+  $("status").innerHTML =
+    (connected ? item("AI-G", online ? "연결됨" : "연결 끊김", !online) : item("MQTT 브로커", "연결 끊김", true)) +
+    (online ? item("카메라", `${up}/${NODES.length}곳`, up < NODES.length) : "") +
+    (online && aig.npu_ms != null ? item("NPU", `${aig.npu_ms}ms`) : "") +
+    (online && aig.temp != null ? item("온도", `${aig.temp}°C`) : "") +
+    item("판정 DB", data.db ? "연결됨" : "연결 끊김", !data.db);
 }
 
 function renderLane(node, j) {
@@ -76,18 +85,17 @@ function renderHistory(list) {
     try {
       const res = await fetch("/api/summary", { cache: "no-store", signal: AbortSignal.timeout(4000) });
       if (!res.ok) throw new Error(res.status);
-      const text = await res.text();
-      if (text !== shown) {  // 바뀐 것이 있을 때만 다시 그린다
-        const data = JSON.parse(text);
-        for (const n of NODES) renderLane(n, data.latest[n.cam]);
-        renderTotals(data.totals);
-        renderHistory(data.history);
+      const data = await res.json(), text = JSON.stringify(data.db);
+      if (data.db && text !== shown) {  // 판정이 바뀌었을 때만 다시 그린다
+        for (const n of NODES) renderLane(n, data.db.latest[n.cam]);
+        renderTotals(data.db.totals);
+        renderHistory(data.db.history);
         shown = text;
       }
-      renderStatus(true);
+      renderStatus(data);
     } catch (e) {
       console.error(e);
-      renderStatus(false);  // 마지막 판정은 화면에 그대로 둔다
+      renderStatus(null);  // 마지막 판정은 화면에 그대로 둔다
     }
     setTimeout(load, 1000);
   };
