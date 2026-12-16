@@ -1,10 +1,11 @@
 # d3/ — D3-G 브로커 · 수신 · DB
 
 - `hub/` 수신 프로그램 (MQTT → 사진 + SQLite), `schema.sql` DB 테이블 `events`
-- `tests/` 허브 저장 시험 (브로커 없이 실행)
+- `web/` 대시보드 (DB를 읽기만 함, 추가 설치 없음). 은행 이름과 카메라 주소는 `web/static/config.js`
+- `tests/` 허브 저장·대시보드 조회 시험 (브로커 없이 실행)
 - `mosquitto.conf` 브로커 설정, `smtm-hub.service` 자동 실행
 
-현재는 사건과 사진 저장까지 한다. 2단계 추론(잔존율·환불등급)과 대시보드는 아직 없어서 `refund_grade`가 `wait`로 남는다.
+현재는 사건과 사진 저장까지 한다. 2단계 추론(잔존율·환불등급)은 아직 없어서 `refund_grade`가 `wait`로 남는다.
 
 ## 환경 변수
 | 이름 | 기본값 | 내용 |
@@ -12,6 +13,12 @@
 | `SMTM_TEAM` | `smtm` | 토픽 접두어. AI-G와 같아야 한다 |
 | `SMTM_BROKER` | `127.0.0.1` | 브로커 주소 |
 | `SMTM_DB` | `~/smtm/data/smtm.db` | DB 파일. 사진은 같은 폴더의 `snap/{id}.jpg` |
+| `SMTM_WEB_PORT` | `8000` | 대시보드 포트 |
+
+## 대시보드 실행
+```bash
+python3 -m web    # http://10.10.16.101:8000/
+```
 
 ## 보드 설치
 ```bash
