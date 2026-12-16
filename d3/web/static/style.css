@@ -28,9 +28,9 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gri
 .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap;padding-top:3px}
 
 #camera{position:relative;background:#2b2d2c;overflow:hidden}
-#camera svg,#camera img{display:block;width:100%;height:100%;object-fit:contain}
+#camera img{display:block;width:100%;height:100%;object-fit:contain}
 #camera p{position:absolute;left:16px;bottom:16px;background:#fff;padding:4px 10px;border-radius:4px;font-size:14px;font-weight:700}
-#camera.down svg,#camera.down img{opacity:.15}
+#camera.down img,#camera img:not([src]){visibility:hidden}
 
 #history{grid-column:1;grid-row:2;padding:22px 28px;display:flex;flex-direction:column;gap:8px}
 #totals{grid-column:2;grid-row:2;padding:22px 28px;border-left:1px solid var(--line)}
@@ -69,4 +69,3 @@ button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--in
   button{min-height:44px}
 }
 @media(max-width:560px){table{font-size:14px}th{font-size:13px}th,td{padding-right:8px}td .key{margin-right:5px}th:last-child,td:last-child{padding-right:0}}
-#camera.waiting svg g{display:none}

@@ -16,20 +16,8 @@
   <section id="latest" aria-live="polite" aria-label="최근 판정"></section>
 
   <section id="camera" aria-label="실시간 영상">
-    <!-- 연결 시 이 svg를 <img src="http://PI_IP:8080/stream.mjpg"> 로 바꾼다 -->
-    <svg viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" role="img" aria-label="카메라 화면 자리 (예시 그림)">
-      <rect width="640" height="480" fill="#2b2d2c"/>
-      <path d="M0 0H640V120L0 330Z" fill="#343735"/>
-      <g transform="rotate(-5 320 240)">
-        <path d="M106 158H538V312L500 322L478 352H106Z" fill="#171918"/>
-        <path d="M98 146H530V296L494 306L470 338H98Z" fill="#e3bd55"/>
-        <path d="M98 146H240V338H98Z" fill="#edcd75"/>
-        <circle cx="390" cy="242" r="62" fill="#cfa23a"/>
-        <circle cx="390" cy="242" r="44" fill="#dcb34a"/>
-        <path d="M122 172H214M122 190H186M122 312H230" stroke="#8d6a17" stroke-width="7"/>
-      </g>
-    </svg>
-    <p id="cameraState"></p>
+    <img id="cameraImage" alt="">
+    <p id="cameraState" role="status">영상 연결하는 중</p>
   </section>
 
   <section id="totals" aria-label="누적"></section>
@@ -49,6 +37,7 @@
 <footer id="preview"><span>예시 데이터 · 화면 상태 미리보기</span></footer>
 
 <script src="app.js"></script>
+<script src="camera.js"></script>
 <script src="mock.js"></script>
 </body>
 </html>

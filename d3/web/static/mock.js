@@ -21,12 +21,11 @@
     무효: { status: ok, judgments: first(3) },
     "판정 불가": { status: ok, judgments: first(5) },
     "대기 중": { status: ok, judgments: [] },
-    "카메라 끊김": { status: { ...ok, stream: "down" }, judgments: first(2) },
+    "AI-G 영상 끊김": { status: { ...ok, stream: "down" }, judgments: first(2) },
     "AI-G 끊김": { status: { online: false }, judgments: first(0) },
   };
   const show = name => {
     render(states[name]);
-    document.getElementById("camera").classList.toggle("waiting", name === "대기 중");
     document.querySelectorAll("#preview button").forEach(b => b.setAttribute("aria-pressed", b.textContent === name));
   };
   for (const name of Object.keys(states)) {

@@ -18,11 +18,9 @@ function renderStatus(s) {
   const item = (name, value, bad) => `<div><dt>${name}</dt><dd class="${bad ? "bad" : ""}">${esc(value)}</dd></div>`;
   $("status").innerHTML =
     item("AI-G", online ? "연결됨" : "연결 끊김", !online) +
-    item("카메라", streamUp ? "수신 중" : online ? "끊김" : "확인 불가", !streamUp) +
+    item("AI-G 영상", streamUp ? "수신 중" : online ? "끊김" : "확인 불가", !streamUp) +
     item("처리 속도", online ? `초당 ${s.fps}장` : "–") +
     item("온도", online ? `${s.temp}°C` : "–");
-  $("camera").classList.toggle("down", !streamUp);
-  $("cameraState").textContent = streamUp ? "실시간 영상" : "영상 연결을 확인하세요";
 }
 
 function renderLatest(j) {
