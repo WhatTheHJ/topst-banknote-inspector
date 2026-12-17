@@ -70,6 +70,27 @@ function renderTotals(totals) {
   }).join("");
 }
 
+// 이력 필터와 더 보기. 조건은 서버에 보내고, 은행별 최신 판정과 누적에는 적용하지 않는다
+const PAGE = 20, MAX_ROWS = 500;  // MAX_ROWS는 web/__main__.py와 같다
+let limit = PAGE;
+const options = (name, title, list) => `<select name="${name}" aria-label="${title}"><option value="">${title} 전체</option>${
+  list.map(([value, text]) => `<option value="${value}">${esc(text)}</option>`).join("")}</select>`;
+$("filter").innerHTML = options("cam", "은행", NODES.map(n => [n.cam, n.bank])) +
+  options("value", "권종", Object.entries(DENOM)) + options("grade", "판정", Object.entries(GRADE));
+const filters = () => [...new FormData($("filter"))].filter(([, value]) => value);
+$("filter").onsubmit = e => e.preventDefault();
+$("filter").onchange = () => {
+  limit = PAGE;
+  document.querySelector(".scroll").scrollTop = 0;
+  load();
+};
+$("more").onclick = () => { limit = Math.min(limit + PAGE, MAX_ROWS); load(); };
+function renderCount(shown, count) {
+  $("count").textContent = !count ? "" : shown >= count ? `전체 ${count}건`
+    : `${count}건 중 최근 ${shown}건` + (shown >= MAX_ROWS ? " · 더 오래된 기록은 필터로 찾아 주세요" : "");
+  $("more").hidden = shown >= count || shown >= MAX_ROWS;
+}
+
 // 판정 기록을 누르면 그 판정에 쓴 사진을 보여 준다
 let records = [];
 const SIDE = { F: "앞면", B: "뒷면" };
@@ -153,7 +174,8 @@ $("del-form").onsubmit = async e => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     deleting = deleting.filter(id => !data.deleted.includes(id));
-    renderHistory(records.filter(j => !data.deleted.includes(j.id)));  // 누적은 다음 조회 때 바뀐다
+    renderHistory(records.filter(j => !data.deleted.includes(j.id)));
+    load();  // 누적과 빈자리를 바로 채운다
     if (data.photo_failed) $("del-error").textContent = `기록은 지웠지만 사진 ${data.photo_failed}장을 지우지 못했습니다`;
     else $("del").close();
   } catch (err) {
@@ -175,29 +197,33 @@ function renderHistory(list) {
     return `<tr data-id="${esc(j.id)}"><td class="pick"><label><input type="checkbox" aria-label="${time(j.ts)} 판정 선택"${picked.has(j.id) ? " checked" : ""}${canPick(j) ? "" : " disabled"}></label></td><td><button type="button" title="판정 사진 보기">${time(j.ts)}</button></td><td>${esc(bankOf(j))}</td><td><span class="key" style="background:${colorOf(j)}"></span>${denomOf(j)}</td>
       <td class="n">${j.remaining_ratio == null ? "–" : pct(j.remaining_ratio)}</td><td><span class="key v-${g}"></span>${GRADE[g]}</td>
       <td class="n">${j.refund_amount == null ? "–" : won(j.refund_amount)}</td><td class="n extra">${Math.round(j.conf * 100)}%</td><td class="n extra">${inferOf(j)}</td></tr>`;
-  }).join("") || `<tr><td colspan="9" class="empty">아직 판정한 지폐가 없습니다.</td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="empty">${filters().length ? "조건에 맞는 판정이 없습니다." : "아직 판정한 지폐가 없습니다."}</td></tr>`;
 }
 
-{
-  let shown = null;
-  const load = async () => {
-    try {
-      const res = await fetch("/api/summary", { cache: "no-store", signal: AbortSignal.timeout(4000) });
-      if (!res.ok) throw new Error(res.status);
-      const data = await res.json(), text = JSON.stringify(data.db);
-      if (data.db && text !== shown) {  // 판정이 바뀌었을 때만 다시 그린다
-        for (const n of NODES) renderLane(n, data.db.latest[n.cam]);
-        renderTotals(data.db.totals);
-        renderHistory(data.db.history);
-        shown = text;
-      }
-      renderStatus(data);
-    } catch (e) {
-      console.error(e);
-      renderStatus(null);  // 마지막 판정은 화면에 그대로 둔다
+let shown = null, timer, turn = 0;
+async function load() {
+  const mine = ++turn;  // 필터를 바꾸면 먼저 보낸 조회의 늦은 응답은 버린다
+  clearTimeout(timer);
+  try {
+    const query = new URLSearchParams([...filters(), ["limit", limit]]);
+    const res = await fetch(`/api/summary?${query}`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json(), text = query + JSON.stringify(data.db);
+    if (mine !== turn) return;
+    if (data.db && text !== shown) {  // 판정이나 조건이 바뀌었을 때만 다시 그린다
+      for (const n of NODES) renderLane(n, data.db.latest[n.cam]);
+      renderTotals(data.db.totals);
+      renderHistory(data.db.history);
+      renderCount(data.db.history.length, data.db.count);
+      shown = text;
     }
-    setTimeout(load, 1000);
-  };
-  for (const n of NODES) renderLane(n);
-  load();
+    renderStatus(data);
+  } catch (e) {
+    if (mine !== turn) return;
+    console.error(e);
+    renderStatus(null);  // 마지막 판정은 화면에 그대로 둔다
+  }
+  timer = setTimeout(load, 1000);
 }
+for (const n of NODES) renderLane(n);
+load();

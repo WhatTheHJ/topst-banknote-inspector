@@ -17,12 +17,16 @@
   <div id="lanes"></div>
 
   <section id="history" aria-label="판정 이력">
-    <div class="head"><h2>판정 이력</h2><button type="button" id="del-open" hidden></button></div>
+    <div class="head"><h2>판정 이력</h2>
+      <form id="filter" aria-label="판정 이력 필터"></form>
+      <button type="button" id="del-open" hidden></button>
+    </div>
     <div class="scroll" tabindex="0">
       <table>
         <thead><tr><th class="pick"><label><input type="checkbox" id="pick-all" aria-label="모두 선택"></label></th><th>시각</th><th>은행</th><th>권종</th><th class="n">남은 면적</th><th>판정</th><th class="n">금액</th><th class="n extra">신뢰도</th><th class="n extra">추론</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
+      <p class="more"><span id="count" role="status"></span><button type="button" id="more" hidden>더 보기</button></p>
     </div>
   </section>
 

@@ -40,6 +40,29 @@ class SummaryTest(unittest.TestCase):
         totals = {(t["cam"], t["grade"]): (t["count"], t["amount"]) for t in data["totals"]}
         self.assertEqual(totals, {("cam1", "half"): (25, 125000), ("cam2", "wait"): (1, 0)})
 
+    def test_filter(self):
+        db = EventDB(self.path)
+        self.addCleanup(db.conn.close)
+        self.add(db, "a", "cam1", 1, refund_grade="full", face_value=50000)
+        self.add(db, "b", "cam1", 2, refund_grade="half")
+        self.add(db, "c", "cam2", 3, refund_grade="full")
+        self.add(db, "d", "cam2", 4, refund_grade=None)
+        self.add(db, "out", "cam1", 9, kind="leave", face_value=50000)
+
+        def ids(**kwargs):
+            data = summary(self.path, **kwargs)
+            self.assertEqual(sum(t["count"] for t in data["totals"]), 4)   # 누적은 거르지 않는다
+            self.assertEqual(set(data["latest"]), {"cam1", "cam2"})
+            return [r["id"] for r in data["history"]], data["count"]
+
+        self.assertEqual(ids(), (["d", "c", "b", "a"], 4))
+        self.assertEqual(ids(limit=1), (["d"], 4))
+        self.assertEqual(ids(cam="cam1"), (["b", "a"], 2))
+        self.assertEqual(ids(value="50000"), (["a"], 1))
+        self.assertEqual(ids(cam="cam2", grade="full"), (["c"], 1))
+        self.assertEqual(ids(grade="error"), (["d"], 1))
+        self.assertEqual(ids(cam="' OR 1=1 --"), ([], 0))
+
     def test_missing_db_is_not_created(self):
         with self.assertRaises(sqlite3.Error):
             summary(self.path)

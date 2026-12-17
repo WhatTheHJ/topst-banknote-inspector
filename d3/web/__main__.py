@@ -19,16 +19,26 @@ BROKER = os.environ.get("SMTM_BROKER", "127.0.0.1")
 DB_PATH = Path(os.environ.get("SMTM_DB", "/home/topst/smtm/data/smtm.db"))
 PORT = int(os.environ.get("SMTM_WEB_PORT", "8000"))
 PASSWORD = os.environ.get("SMTM_WEB_PASSWORD", "")  # 삭제 비밀번호. 비어 있으면 삭제할 수 없다
-MAX_DELETE = 100  # 한 번에 지울 수 있는 판정 수
+MAX_ROWS = 500  # 한 번에 보여 주거나 지울 수 있는 판정 수
 FRAME_WAIT = 4  # 초. 이 시간 동안 새 화면이 없으면 끊긴 것으로 본다
 SNAP_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # 허브의 id 규칙과 같다. 경로와 와일드카드 문자를 막는다
+SNAP_NAME = re.compile(r"(.*?)(?:_\d+_[FB]_\d+pct)?\.jpg", re.S | re.I)  # 1번 묶음이 id
 STATIC = Path(__file__).resolve().parent / "static"
 COLUMNS = ("id, cam, ts, label, conf, box, infer_ms, face_value, "
            "remaining_ratio, refund_grade, refund_amount, stage2_ms")
 
 
-def summary(db_path):
-    """화면에 필요한 값 전부. leave는 같은 지폐의 두 번째 줄이라 enter만 센다."""
+def summary(db_path, cam="", value="", grade="", limit=20):
+    """화면에 필요한 값 전부. leave는 같은 지폐의 두 번째 줄이라 enter만 센다.
+
+    cam·value(권종)·grade는 이력(history, count)만 거른다. 빈 값이면 전체.
+    """
+    where, args = "", []
+    # 등급이 없는 줄은 화면에서 판정 불가로 보이므로 error로 찾는다
+    for column, want in (("cam", cam), ("face_value", value), ("COALESCE(refund_grade, 'error')", grade)):
+        if want:
+            where += f" AND {column} = ?"
+            args.append(want)
     uri = Path(db_path).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True, timeout=2)) as conn:
         conn.row_factory = sqlite3.Row
@@ -39,7 +49,8 @@ def summary(db_path):
         recent = f"SELECT {COLUMNS} FROM events WHERE kind = 'enter' {{}} ORDER BY ts DESC, recv_ts DESC LIMIT {{}}"
         cams = [r["cam"] for r in rows("SELECT DISTINCT cam FROM events WHERE kind = 'enter'")]
         return {
-            "history": rows(recent.format("", 20)),
+            "history": rows(recent.format(where, limit), *args),
+            "count": rows(f"SELECT COUNT(*) AS n FROM events WHERE kind = 'enter'{where}", *args)[0]["n"],
             # 한쪽 은행만 바쁘면 history에 다른 은행이 없을 수 있어 따로 읽는다
             "latest": {cam: rows(recent.format("AND cam = ?", 1), cam)[0] for cam in cams},
             "totals": rows("SELECT cam, refund_grade AS grade, COUNT(*) AS count, "
@@ -70,20 +81,15 @@ def delete_events(db_path, ids):
                 conn.execute("DELETE FROM events WHERE enter_id = ?", (event_id,))
                 deleted.append(event_id)
     # DB 삭제가 확정된 뒤에 사진을 지워야 사진 없는 판정이 남지 않는다
-    failed = 0
-    snap_dir = Path(db_path).parent / "snap"
-    for event_id in deleted:
-        if not SNAP_ID.fullmatch(event_id):
+    failed, gone = 0, set(deleted)
+    for path in list((Path(db_path).parent / "snap").glob("*.jpg")):   # 여러 건이어도 폴더는 한 번만 읽는다
+        if SNAP_NAME.fullmatch(path.name)[1] not in gone:
             continue
-        name = re.compile(re.escape(event_id) + r"(_\d+_[FB]_\d+pct)?\.jpg")
-        for path in list(snap_dir.glob(f"{event_id}*.jpg")):
-            if not name.fullmatch(path.name):
-                continue   # 다른 판정의 사진
-            try:
-                path.unlink(missing_ok=True)
-            except OSError as e:
-                logging.error("사진 삭제 실패 %s: %s", path, e)
-                failed += 1
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as e:
+            logging.error("사진 삭제 실패 %s: %s", path, e)
+            failed += 1
     return deleted, failed
 
 
@@ -96,7 +102,7 @@ class Handler(SimpleHTTPRequestHandler):
         url = urlsplit(self.path)
         try:
             if url.path == "/api/summary":
-                self.send_summary()
+                self.send_summary(parse_qs(url.query))
             elif url.path.startswith("/api/frame/"):
                 self.send_frame(url.path.rsplit("/", 1)[1], parse_qs(url.query).get("after", [""])[0])
             elif url.path.startswith("/api/snap/"):
@@ -123,7 +129,7 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("본문 크기")
             msg = json.loads(self.rfile.read(size))
             ids, password = msg["ids"], msg["password"]
-            if not (isinstance(ids, list) and 0 < len(ids) <= MAX_DELETE and isinstance(password, str)
+            if not (isinstance(ids, list) and 0 < len(ids) <= MAX_ROWS and isinstance(password, str)
                     and all(isinstance(i, str) for i in ids)):
                 raise ValueError("형식")
         except (ValueError, KeyError, TypeError):
@@ -140,9 +146,14 @@ class Handler(SimpleHTTPRequestHandler):
         logging.info("판정 삭제 %s: %s", self.client_address[0], ", ".join(deleted) or "없음")
         return 200, {"deleted": deleted, "photo_failed": failed}
 
-    def send_summary(self):
+    def send_summary(self, query):
+        cam, value, grade, limit = (query.get(k, [""])[0] for k in ("cam", "value", "grade", "limit"))
         try:
-            db = summary(self.db_path)
+            limit = max(1, min(int(limit), MAX_ROWS))
+        except ValueError:
+            limit = 20
+        try:
+            db = summary(self.db_path, cam, value, grade, limit)
         except sqlite3.Error as e:
             self.log_error("DB 읽기 실패 %s: %s", self.db_path, e)
             db = None
