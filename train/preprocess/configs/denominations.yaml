@@ -1,0 +1,5 @@
+# 권종별 실물 크기 (mm, 가로 x 세로) - 한국은행 현행 은행권
+1000:  {width_mm: 136, height_mm: 68}
+5000:  {width_mm: 142, height_mm: 68}
+10000: {width_mm: 148, height_mm: 68}
+50000: {width_mm: 154, height_mm: 68}

@@ -1,0 +1,8 @@
+class_agree_vs_fp32,cpu_ms,grade_acc,mae,mean_iou_vs_fp32,neg_fp_rate_at_060,pos_top1_acc_at_060,ratio_mae_vs_fp32,rmse,size_mb,stage,variant,within_5pct
+1.0,19.5,,,1.0,0.0,0.99,,,12.19,Stage1_YOLOv8n,FP32_ONNX,
+0.99,21.23,,,0.9788,0.0,0.9875,,,3.41,Stage1_YOLOv8n,INT8_Conv_random(50),
+0.9925,21.41,,,0.9773,0.0,0.985,,,3.41,Stage1_YOLOv8n,INT8_Conv_balanced(144),
+,16.17,0.89,0.0377,,,,0.0,0.04811,42.71,Stage2_ResNet18,FP32_PyTorch,0.715
+,6.97,0.89,0.0377,,,,0.0,0.04811,42.64,Stage2_ResNet18,FP32_ONNX,0.715
+,3.14,0.8375,0.0465,,,,0.03316,0.06127,10.78,Stage2_ResNet18,INT8_random(50),0.6225
+,3.11,0.8525,0.05735,,,,0.04396,0.06872,10.78,Stage2_ResNet18,INT8_balanced(144),0.48

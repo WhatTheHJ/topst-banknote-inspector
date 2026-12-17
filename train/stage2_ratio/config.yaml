@@ -1,0 +1,39 @@
+# 2단계 잔존 면적 비율 추정 · 환불 등급 판정 학습 설정
+# 상대 경로는 train/ 기준
+
+data_dir: data/processed/damaged
+manifest: data/processed/damaged/labels
+project: runs/stage2_ratio
+name: resnet18_ratio_v1
+
+backbone: resnet18        # resnet18 | resnet34 | mobilenet_v2
+pretrained: true
+img_size: 256
+crop_pad_ratio: 0.08
+bbox_jitter_ratio: 0.06
+loose_box_prob: 0.20      # 실전 YOLO 박스가 약간 넓게 잡히는 경우 대비
+
+epochs: 40
+batch_size: 32
+lr: 0.0003
+weight_decay: 0.0001
+workers: 0
+seed: 42
+device: "0"
+
+loss:
+  ratio_weight: 1.0
+  huber_beta: 0.05
+  grade_weight: 0.35
+  boundary_margin: 0.08
+  boundary_boost: 1.5
+
+refund_thresholds:
+  full_min: 0.75
+  half_min: 0.40
+
+export:
+  opset: 12
+  img_size: 256
+  simplify: true
+  calib_count: 150
