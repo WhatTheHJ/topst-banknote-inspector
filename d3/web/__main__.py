@@ -60,7 +60,7 @@ def summary(db_path, cam="", value="", grade="", limit=20):
 
 
 def find_snap(snap_dir, event_id):
-    """판정에 쓴 사진 경로. 이름은 {id}.jpg 또는 {id}_{권종}_{면}_{잔존율}pct.jpg. 없으면 None."""
+    """판정에 쓴 사진 경로. 이름은 {id}.jpg 또는 {id}_{권종}_{면}_{신뢰도}pct.jpg. 없으면 None."""
     if not SNAP_ID.fullmatch(event_id):
         return None
     exact = Path(snap_dir) / f"{event_id}.jpg"
@@ -83,7 +83,8 @@ def delete_events(db_path, ids):
     # DB 삭제가 확정된 뒤에 사진을 지워야 사진 없는 판정이 남지 않는다
     failed, gone = 0, set(deleted)
     for path in list((Path(db_path).parent / "snap").glob("*.jpg")):   # 여러 건이어도 폴더는 한 번만 읽는다
-        if SNAP_NAME.fullmatch(path.name)[1] not in gone:
+        # id에 권종·신뢰도가 이미 붙어 있으면 파일 이름 전체가 id다
+        if path.stem not in gone and SNAP_NAME.fullmatch(path.name)[1] not in gone:
             continue
         try:
             path.unlink(missing_ok=True)

@@ -86,6 +86,19 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual(left, {"c-12", "c-2", "c-3", "out-2"})
         self.assertEqual({p.name for p in snap.iterdir()}, {"c-1_x_50000_F_74pct.jpg", "c-12.jpg", "c-3.jpg"})
 
+    def test_delete_photo_named_by_full_id(self):
+        """AI-G가 id에 권종과 신뢰도까지 붙여 보내면 사진 이름은 {id}.jpg다."""
+        db = EventDB(self.path)
+        self.addCleanup(db.conn.close)
+        snap = self.path.parent / "snap"
+        snap.mkdir()
+        ids = ["cam2-1-0012_50000_F_74pct", "cam2-1-0013_5000_B_90pct"]
+        for event_id in ids:
+            self.add(db, event_id, "cam2", 1, refund_grade="full")
+            (snap / f"{event_id}.jpg").write_bytes(b"x")
+        self.assertEqual(delete_events(self.path, ids[:1]), (ids[:1], 0))
+        self.assertEqual([p.name for p in snap.iterdir()], [f"{ids[1]}.jpg"])
+
     def test_delete_missing_db(self):
         with self.assertRaises(sqlite3.Error):
             delete_events(self.path, ["a"])
