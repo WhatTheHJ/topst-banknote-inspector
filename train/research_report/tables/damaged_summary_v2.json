@@ -1,0 +1,63 @@
+{
+  "total_samples": 5600,
+  "positive_samples": 4000,
+  "negative_samples": 1600,
+  "class_names": [
+    "1000_F",
+    "1000_B",
+    "5000_F",
+    "5000_B",
+    "10000_F",
+    "10000_B",
+    "50000_F",
+    "50000_B"
+  ],
+  "by_split": {
+    "test": 560,
+    "train": 4480,
+    "val": 560
+  },
+  "source_templates_by_split": {
+    "train": 3374,
+    "val": 420,
+    "test": 430
+  },
+  "by_class": {
+    "10000_B": 500,
+    "10000_F": 500,
+    "1000_B": 500,
+    "1000_F": 500,
+    "50000_B": 500,
+    "50000_F": 500,
+    "5000_B": 500,
+    "5000_F": 500
+  },
+  "by_refund_grade": {
+    "full": 1805,
+    "half": 1404,
+    "invalid": 791
+  },
+  "by_damage_type": {
+    "burn": 536,
+    "corner_cut": 606,
+    "hole": 335,
+    "intact": 1193,
+    "ragged_tear": 941,
+    "straight_cut": 924
+  },
+  "by_negative_type": {
+    "blank_paper": 570,
+    "card": 413,
+    "device_book": 292,
+    "empty_bg": 237,
+    "patterned_rect": 164,
+    "receipt_doc": 441,
+    "vivid_color_obj": 890
+  },
+  "remaining_ratio_stats": {
+    "min": 0.1506,
+    "mean": 0.6855,
+    "max": 1.0
+  },
+  "elapsed_sec": 396.6
+}

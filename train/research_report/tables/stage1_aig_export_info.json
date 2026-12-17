@@ -1,0 +1,43 @@
+{
+  "interface": "IF-06",
+  "model_version": "yolov8n_512_ft2",
+  "yolo_version": "v8",
+  "task": "detect",
+  "dfl_reg_max": 16,
+  "input_size": [
+    512,
+    512
+  ],
+  "input_color": "RGB",
+  "normalize": {
+    "mean": [
+      0,
+      0,
+      0
+    ],
+    "std": [
+      1,
+      1,
+      1
+    ],
+    "scale": "1/255"
+  },
+  "letterbox": true,
+  "onnx_opset": 12,
+  "dynamic": false,
+  "fp16": false,
+  "num_classes": 8,
+  "classes": [
+    "1000_F",
+    "1000_B",
+    "5000_F",
+    "5000_B",
+    "10000_F",
+    "10000_B",
+    "50000_F",
+    "50000_B"
+  ],
+  "onnx_file": "yolov8n_512_ft2_imgsz512_opset12.onnx",
+  "calib_images_count": 144,
+  "enlight_script": "enlight_convert_cmd.sh"
+}
