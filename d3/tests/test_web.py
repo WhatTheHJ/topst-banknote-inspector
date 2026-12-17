@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from hub.db import EventDB
-from web.__main__ import find_snap, summary
+from web.__main__ import delete_events, find_snap, summary
 from web.live import Live
 
 
@@ -43,6 +43,29 @@ class SummaryTest(unittest.TestCase):
     def test_missing_db_is_not_created(self):
         with self.assertRaises(sqlite3.Error):
             summary(self.path)
+        self.assertFalse(self.path.exists())
+
+    def test_delete(self):
+        db = EventDB(self.path)
+        self.addCleanup(db.conn.close)
+        snap = self.path.parent / "snap"
+        snap.mkdir()
+        for event_id in ("c-1", "c-12", "c-2"):
+            self.add(db, event_id, "cam1", 1, refund_grade="full")
+        self.add(db, "c-3", "cam1", 1)   # 판정 중
+        self.add(db, "out-1", "cam1", 2, kind="leave", enter_id="c-1")
+        self.add(db, "out-2", "cam1", 2, kind="leave", enter_id="c-2")
+        for name in ("c-1.jpg", "c-1_50000_F_74pct.jpg", "c-1_x_50000_F_74pct.jpg", "c-12.jpg", "c-3.jpg"):
+            (snap / name).write_bytes(b"x")
+        ids = ["c-1", "c-3", "out-2", "none", "*", "' OR 1=1 --"]
+        self.assertEqual(delete_events(self.path, ids), (["c-1"], 0))
+        left = {r[0] for r in db.conn.execute("SELECT id FROM events")}
+        self.assertEqual(left, {"c-12", "c-2", "c-3", "out-2"})
+        self.assertEqual({p.name for p in snap.iterdir()}, {"c-1_x_50000_F_74pct.jpg", "c-12.jpg", "c-3.jpg"})
+
+    def test_delete_missing_db(self):
+        with self.assertRaises(sqlite3.Error):
+            delete_events(self.path, ["a"])
         self.assertFalse(self.path.exists())
 
 

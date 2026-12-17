@@ -1,4 +1,5 @@
-"""대시보드 서버: events DB(읽기 전용)와 MQTT 화면·상태를 보여 준다.  실행: cd d3 && python3 -m web"""
+"""대시보드 서버: events DB와 MQTT 화면·상태를 보여 준다. DB는 판정을 삭제할 때만 쓴다.  실행: cd d3 && python3 -m web"""
+import hmac
 import json
 import logging
 import os
@@ -17,6 +18,8 @@ BROKER = os.environ.get("SMTM_BROKER", "127.0.0.1")
 # root로 실행해도 허브(topst 계정)의 DB를 읽도록 ~ 대신 전체 경로를 쓴다
 DB_PATH = Path(os.environ.get("SMTM_DB", "/home/topst/smtm/data/smtm.db"))
 PORT = int(os.environ.get("SMTM_WEB_PORT", "8000"))
+PASSWORD = os.environ.get("SMTM_WEB_PASSWORD", "")  # 삭제 비밀번호. 비어 있으면 삭제할 수 없다
+MAX_DELETE = 100  # 한 번에 지울 수 있는 판정 수
 FRAME_WAIT = 4  # 초. 이 시간 동안 새 화면이 없으면 끊긴 것으로 본다
 SNAP_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # 허브의 id 규칙과 같다. 경로와 와일드카드 문자를 막는다
 STATIC = Path(__file__).resolve().parent / "static"
@@ -54,6 +57,36 @@ def find_snap(snap_dir, event_id):
     return next(iter(sorted(Path(snap_dir).glob(f"{event_id}_*.jpg"))), exact if exact.is_file() else None)
 
 
+def delete_events(db_path, ids):
+    """판정과 짝이 되는 leave, 사진을 지운다. (지운 id 목록, 못 지운 사진 수)를 돌려준다."""
+    uri = Path(db_path).resolve().as_uri() + "?mode=rw"   # 없는 DB를 새로 만들지 않는다
+    deleted = []
+    with closing(sqlite3.connect(uri, uri=True, timeout=5)) as conn, conn:
+        for event_id in ids:
+            # 판정 중(wait)이면 2단계 추론이 사진을 읽고 있을 수 있어 지우지 않는다
+            cur = conn.execute("DELETE FROM events WHERE id = ? AND kind = 'enter' "
+                               "AND refund_grade IS NOT 'wait'", (event_id,))
+            if cur.rowcount:
+                conn.execute("DELETE FROM events WHERE enter_id = ?", (event_id,))
+                deleted.append(event_id)
+    # DB 삭제가 확정된 뒤에 사진을 지워야 사진 없는 판정이 남지 않는다
+    failed = 0
+    snap_dir = Path(db_path).parent / "snap"
+    for event_id in deleted:
+        if not SNAP_ID.fullmatch(event_id):
+            continue
+        name = re.compile(re.escape(event_id) + r"(_\d+_[FB]_\d+pct)?\.jpg")
+        for path in list(snap_dir.glob(f"{event_id}*.jpg")):
+            if not name.fullmatch(path.name):
+                continue   # 다른 판정의 사진
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as e:
+                logging.error("사진 삭제 실패 %s: %s", path, e)
+                failed += 1
+    return deleted, failed
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, db_path, live, **kwargs):
         self.db_path, self.live = db_path, live
@@ -73,14 +106,50 @@ class Handler(SimpleHTTPRequestHandler):
         except ConnectionError:
             pass  # 브라우저가 창을 닫음
 
+    def do_POST(self):
+        try:
+            if urlsplit(self.path).path == "/api/delete":
+                self.send_json(*self.delete())
+            else:
+                self.send_error(404)
+        except ConnectionError:
+            pass
+
+    def delete(self):
+        """(HTTP 상태, 응답). 본문은 {"ids": [...], "password": "..."}"""
+        try:
+            size = int(self.headers.get("Content-Length", ""))
+            if not 0 < size <= 65536:
+                raise ValueError("본문 크기")
+            msg = json.loads(self.rfile.read(size))
+            ids, password = msg["ids"], msg["password"]
+            if not (isinstance(ids, list) and 0 < len(ids) <= MAX_DELETE and isinstance(password, str)
+                    and all(isinstance(i, str) for i in ids)):
+                raise ValueError("형식")
+        except (ValueError, KeyError, TypeError):
+            return 400, {"error": "잘못된 요청입니다"}
+        if not PASSWORD:
+            return 403, {"error": "서버에 삭제 비밀번호(SMTM_WEB_PASSWORD)가 설정되지 않았습니다"}
+        if not hmac.compare_digest(password.encode("utf-8", "replace"), PASSWORD.encode("utf-8", "replace")):
+            return 403, {"error": "비밀번호가 맞지 않습니다"}
+        try:
+            deleted, failed = delete_events(self.db_path, ids)
+        except sqlite3.Error as e:
+            self.log_error("판정 삭제 실패 %s: %s", self.db_path, e)
+            return 500, {"error": "DB에서 삭제하지 못했습니다. 서버 로그를 확인하세요"}
+        logging.info("판정 삭제 %s: %s", self.client_address[0], ", ".join(deleted) or "없음")
+        return 200, {"deleted": deleted, "photo_failed": failed}
+
     def send_summary(self):
         try:
             db = summary(self.db_path)
         except sqlite3.Error as e:
             self.log_error("DB 읽기 실패 %s: %s", self.db_path, e)
             db = None
-        body = json.dumps({"db": db, "mqtt": self.live.summary()}, ensure_ascii=False).encode()
-        self.send_body(body, "application/json; charset=utf-8")
+        self.send_json(200, {"db": db, "mqtt": self.live.summary()})
+
+    def send_json(self, status, data):
+        self.send_body(json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8", status=status)
 
     def send_frame(self, cam, after):
         """새 화면이 올 때까지 기다렸다가 한 장을 보낸다. 없으면 204."""
@@ -103,8 +172,8 @@ class Handler(SimpleHTTPRequestHandler):
             return
         self.send_body(body, "image/jpeg")
 
-    def send_body(self, body, content_type, headers=None):
-        self.send_response(200)
+    def send_body(self, body, content_type, headers=None, status=200):
+        self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         for name, value in (headers or {}).items():

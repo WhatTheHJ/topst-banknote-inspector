@@ -102,6 +102,7 @@ $("snap-img").onerror = () => {
   $("snap-note").textContent = "저장된 사진이 없습니다";
 };
 $("rows").onclick = e => {
+  if (e.target.closest(".pick")) return;  // 체크박스 칸은 사진을 열지 않는다
   const j = records.find(r => r.id === e.target.closest("tr")?.dataset.id);
   if (!j) return;
   delete $("snap-img").dataset.id;  // 사진이 나중에 저장됐을 수 있어 열 때마다 다시 읽는다
@@ -110,16 +111,71 @@ $("rows").onclick = e => {
 };
 $("snap").onclick = e => { if (e.target === $("snap")) $("snap").close(); };  // 창 바깥을 누름
 
+// 체크한 판정을 지운다. 표를 다시 그려도 체크가 남도록 id를 따로 기억한다
+const picked = new Set();
+const canPick = j => gradeOf(j) !== "wait";  // 판정 중인 것은 서버도 지우지 않는다
+function renderPicked() {
+  const all = records.filter(canPick).length;
+  $("pick-all").checked = all > 0 && picked.size === all;
+  $("pick-all").indeterminate = picked.size > 0 && picked.size < all;
+  $("pick-all").disabled = !all;
+  $("del-open").hidden = !picked.size;
+  $("del-open").textContent = `${picked.size}건 삭제`;
+}
+$("rows").onchange = e => {
+  const id = e.target.closest("tr").dataset.id;
+  e.target.checked ? picked.add(id) : picked.delete(id);
+  renderPicked();
+};
+$("pick-all").onchange = e => {
+  picked.clear();
+  if (e.target.checked) records.filter(canPick).forEach(j => picked.add(j.id));
+  renderHistory(records);
+};
+let deleting = [];  // 확인 창을 연 순간의 목록. 그 뒤에 표가 바뀌어도 확인한 것만 지운다
+$("del-open").onclick = () => {
+  deleting = [...picked];
+  $("del-title").textContent = `판정 ${deleting.length}건을 삭제할까요?`;
+  $("del-error").textContent = $("del-pw").value = "";
+  $("del").showModal();
+  $("del-pw").focus();
+};
+$("del-cancel").onclick = () => $("del").close();
+$("del-form").onsubmit = async e => {
+  e.preventDefault();
+  $("del-ok").disabled = true;
+  $("del-error").textContent = "";
+  try {
+    const res = await fetch("/api/delete", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: deleting, password: $("del-pw").value }), signal: AbortSignal.timeout(10000),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    deleting = deleting.filter(id => !data.deleted.includes(id));
+    renderHistory(records.filter(j => !data.deleted.includes(j.id)));  // 누적은 다음 조회 때 바뀐다
+    if (data.photo_failed) $("del-error").textContent = `기록은 지웠지만 사진 ${data.photo_failed}장을 지우지 못했습니다`;
+    else $("del").close();
+  } catch (err) {
+    console.error(err);
+    $("del-error").textContent = err instanceof TypeError || err.name === "TimeoutError" ? "서버에 연결하지 못했습니다" : err.message;
+  }
+  $("del-ok").disabled = false;
+};
+
 function renderHistory(list) {
   records = list;
+  const ids = new Set(list.filter(canPick).map(j => j.id));
+  for (const id of picked) if (!ids.has(id)) picked.delete(id);  // 화면에서 사라진 것은 지우지 않는다
+  renderPicked();
   const opened = $("snap").open && list.find(j => j.id === $("snap-img").dataset.id);
   if (opened) renderSnap(opened);  // 창을 연 사이에 판정이 끝나면 값을 바꾼다
   $("rows").innerHTML = list.map(j => {
     const g = gradeOf(j);
-    return `<tr data-id="${esc(j.id)}"><td><button type="button" title="판정 사진 보기">${time(j.ts)}</button></td><td>${esc(bankOf(j))}</td><td><span class="key" style="background:${colorOf(j)}"></span>${denomOf(j)}</td>
+    return `<tr data-id="${esc(j.id)}"><td class="pick"><label><input type="checkbox" aria-label="${time(j.ts)} 판정 선택"${picked.has(j.id) ? " checked" : ""}${canPick(j) ? "" : " disabled"}></label></td><td><button type="button" title="판정 사진 보기">${time(j.ts)}</button></td><td>${esc(bankOf(j))}</td><td><span class="key" style="background:${colorOf(j)}"></span>${denomOf(j)}</td>
       <td class="n">${j.remaining_ratio == null ? "–" : pct(j.remaining_ratio)}</td><td><span class="key v-${g}"></span>${GRADE[g]}</td>
       <td class="n">${j.refund_amount == null ? "–" : won(j.refund_amount)}</td><td class="n extra">${Math.round(j.conf * 100)}%</td><td class="n extra">${inferOf(j)}</td></tr>`;
-  }).join("") || `<tr><td colspan="8" class="empty">아직 판정한 지폐가 없습니다.</td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="empty">아직 판정한 지폐가 없습니다.</td></tr>`;
 }
 
 {

@@ -62,6 +62,23 @@ td .key{display:inline-block;margin-right:8px;vertical-align:-2px}
 #rows button{all:unset;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--sub)}
 #rows button:focus-visible{outline:3px solid #2f6fd0;outline-offset:2px}
 
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px}
+.head button,.buttons button{padding:4px 14px;border:2px solid var(--ink);border-radius:4px;background:#fff;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.pick{width:1px}
+.pick label{display:block;margin:-7px 0;padding:7px 12px 7px 2px;cursor:pointer}
+.pick input{width:18px;height:18px;margin:0;vertical-align:-3px;accent-color:var(--ink);cursor:inherit}
+th.pick,td.pick{padding-right:0}
+
+#del{border:0;border-radius:6px;padding:24px;width:min(420px,94vw);color:var(--ink)}
+#del::backdrop{background:rgb(23 24 21/.6)}
+#del form{display:grid;gap:14px}
+#del label{display:grid;gap:4px;font-weight:700}
+#del input{width:100%;padding:8px 10px;border:2px solid var(--ink);border-radius:4px;font:inherit}
+#del-error{font-weight:700;color:#b3261e}#del-error:empty{display:none}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.buttons button{padding:10px}
+#del-ok{background:var(--ink);color:#fff}#del-ok:disabled{opacity:.5}
+
 #snap{border:0;border-radius:6px;padding:0;width:min(1040px,94vw);max-height:94vh;color:var(--ink);overflow:auto}
 #snap[open]{display:grid;grid-template-columns:minmax(0,1fr) 270px}
 #snap::backdrop{background:rgb(23 24 21/.6)}
