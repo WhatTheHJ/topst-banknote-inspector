@@ -13,7 +13,9 @@ def load_photos(folder):
     photos = []
 
     for path in sorted(folder.iterdir()):
-        if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png"}:
+        if path.is_file() and path.suffix.lower() in {
+            ".jpg", ".jpeg", ".png"
+        }:
             data = np.frombuffer(path.read_bytes(), dtype=np.uint8)
             frame = cv2.imdecode(data, cv2.IMREAD_COLOR)
 
@@ -50,6 +52,7 @@ def main():
 
     if args.photos is not None:
         photos = load_photos(args.photos)
+
     else:
         camera = cv2.VideoCapture(args.camera, cv2.CAP_V4L2)
         camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
@@ -77,14 +80,16 @@ def main():
                     sock.setsockopt(
                         socket.IPPROTO_TCP, socket.TCP_NODELAY, 1
                     )
+
                     sock.setsockopt(
                         socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1
                     )
 
-                    print(f"{args.cam} connected")
+                    print(f"{args.cam} TCP connected")
 
                     while True:
                         tick = time.monotonic()
+
                         sample_id = None
                         sample_name = None
 
@@ -95,6 +100,7 @@ def main():
 
                             frame, sample_name = photos[index]
                             sample_id = index + 1
+
                         else:
                             ok, frame = camera.read()
 
@@ -133,7 +139,10 @@ def main():
 
                         hdr = json.dumps(header).encode("utf-8")
 
-                        if len(hdr) > 4096 or len(jpeg) > 2097152:
+                        if not 1 <= len(hdr) <= 4096:
+                            continue
+
+                        if not 1 <= len(jpeg) <= 2097152:
                             continue
 
                         packet = (
@@ -143,6 +152,7 @@ def main():
                         )
 
                         sock.sendall(packet)
+
                         seq += 1
                         backoff = 1.0
 
