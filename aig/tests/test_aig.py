@@ -195,7 +195,8 @@ class TestStateMachine(unittest.TestCase):
         self.assertEqual(len(evs), 1)
         ev = evs[0]
         self.assertEqual(ev["schema_version"], SCHEMA_VERSION)
-        self.assertRegex(ev["id"], r"^cam1-1734150001-\d{4}$")
+        self.assertRegex(ev["id"], r"^cam1-1734150001-\d{4}_10000_F_94pct$")
+        self.assertEqual(ev["filename"], f"{ev['id']}.jpg")
         self.assertEqual(ev["kind"], "enter")
         self.assertEqual(ev["cls_id"], 4)
         self.assertEqual(ev["label"], "10000_F")

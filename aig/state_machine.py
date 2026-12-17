@@ -46,9 +46,12 @@ class CameraStateMachine:
         infer_ms: float,
         clean_jpeg_bytes: bytes,
     ) -> dict[str, Any]:
+        conf_pct = int(round(float(best_det.conf) * 100.0))
+        eid = f"{self._next_event_id(ts)}_{best_det.label}_{conf_pct}pct"
         return {
             "schema_version": SCHEMA_VERSION,
-            "id": self._next_event_id(ts),
+            "id": eid,
+            "filename": f"{eid}.jpg",
             "cam": self.cam,
             "kind": "enter",
             "cls_id": int(best_det.cls_id),

@@ -174,12 +174,14 @@ inline const uint8_t* glyph_5x7(char c) {
     static const uint8_t kG[5] = {0x3E, 0x41, 0x49, 0x49, 0x7A};
     static const uint8_t kM[5] = {0x7F, 0x02, 0x0C, 0x02, 0x7F};
     static const uint8_t kS[5] = {0x46, 0x49, 0x49, 0x49, 0x31};
+    static const uint8_t kPct[5] = {0x23, 0x13, 0x08, 0x64, 0x62};
 
     if (c >= '0' && c <= '9') return kDigits[c - '0'];
     switch (c) {
         case '.': return kDot;
         case '-': return kDash;
         case '_': return kUnder;
+        case '%': return kPct;
         case 'F': return kF;
         case 'B': return kB;
         case 'A': return kA;
@@ -246,7 +248,8 @@ inline std::vector<uint8_t> render_overlay_jpeg(
         detail::draw_rect(canvas, out_w, out_h, x1, y1, x2, y2, 2, 0, 220, 0);
 
         char text[48];
-        std::snprintf(text, sizeof(text), "%s %.2f", d.label.c_str(), d.conf);
+        int pct = static_cast<int>(d.conf * 100.0f + 0.5f);
+        std::snprintf(text, sizeof(text), "%s %d%%", d.label.c_str(), pct);
         int ty = std::max(4, y1 - 16);
         detail::draw_text(canvas, out_w, out_h, x1 + 1, ty + 1, text, 0, 0, 0, 2);
         detail::draw_text(canvas, out_w, out_h, x1, ty, text, 0, 255, 0, 2);

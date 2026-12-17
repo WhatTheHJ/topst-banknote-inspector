@@ -151,13 +151,13 @@ public:
             const enlight_obj_t& obj = objs.obj[i];
             if (obj.score < static_cast<float>(conf_thresh)) continue;
 
+            int raw_cls = static_cast<int>(obj.cls);
+            int cls_id = raw_cls - 1;  // 1..8 -> 0..7 (AIG_D3_INTERFACE_SPEC 규격)
+            if (cls_id < 0 || cls_id >= static_cast<int>(classes.size())) continue;
+
             Detection d;
-            d.cls_id = static_cast<int>(obj.cls);
-            if (d.cls_id >= 0 && d.cls_id < static_cast<int>(classes.size())) {
-                d.label = classes[d.cls_id];
-            } else {
-                d.label = "cls_" + std::to_string(d.cls_id);
-            }
+            d.cls_id = cls_id;
+            d.label = classes[cls_id];
             d.conf = obj.score;
             d.box = unletterbox_box(obj.x_min, obj.y_min, obj.x_max, obj.y_max, orig_w, orig_h, nn_w_);
             dets.push_back(std::move(d));

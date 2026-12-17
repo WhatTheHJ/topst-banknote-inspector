@@ -121,7 +121,7 @@ def render_overlay_jpeg(
         y2 = int(round(float(np.clip(box[3], 0.0, 1.0)) * out_h))
 
         cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 220, 0), 2)
-        text = f"{label} {conf:.2f}"
+        text = f"{label} {int(round(conf * 100))}%"
         ty = max(16, y1 - 6)
         cv2.putText(canvas, text, (x1, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 3, cv2.LINE_AA)
         cv2.putText(canvas, text, (x1, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1, cv2.LINE_AA)

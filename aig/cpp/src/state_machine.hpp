@@ -262,13 +262,16 @@ private:
     EmittedEvent build_enter_event(const Detection& best, int count,
                                    double ts, double infer_ms,
                                    const std::vector<uint8_t>& clean_jpeg_bytes) {
-        std::string eid = next_event_id(ts);
+        int conf_pct = static_cast<int>(best.conf * 100.0f + 0.5f);
+        std::string eid = next_event_id(ts) + "_" + best.label + "_" + std::to_string(conf_pct) + "pct";
+        std::string filename = eid + ".jpg";
         std::string b64 = base64_encode(clean_jpeg_bytes.data(), clean_jpeg_bytes.size());
 
         std::ostringstream oss;
         oss << "{"
             << "\"schema_version\":" << json_quote(SCHEMA_VERSION) << ","
             << "\"id\":" << json_quote(eid) << ","
+            << "\"filename\":" << json_quote(filename) << ","
             << "\"cam\":" << json_quote(cam_) << ","
             << "\"kind\":\"enter\","
             << "\"cls_id\":" << best.cls_id << ","
