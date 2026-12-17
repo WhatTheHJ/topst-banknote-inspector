@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from hub.db import EventDB
-from web.__main__ import summary
+from web.__main__ import find_snap, summary
 from web.live import Live
 
 
@@ -44,6 +44,31 @@ class SummaryTest(unittest.TestCase):
         with self.assertRaises(sqlite3.Error):
             summary(self.path)
         self.assertFalse(self.path.exists())
+
+
+class SnapTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name) / "snap"
+        self.dir.mkdir()
+
+    def find(self, event_id):
+        path = find_snap(self.dir, event_id)
+        return path and path.name
+
+    def test_names(self):
+        for name in ("cam1-1-0001.jpg", "cam2-1-0012_50000_F_74pct.jpg", "cam2-1-00123_1000_B_90pct.jpg"):
+            (self.dir / name).write_bytes(b"x")
+        self.assertEqual(self.find("cam1-1-0001"), "cam1-1-0001.jpg")
+        self.assertEqual(self.find("cam2-1-0012"), "cam2-1-0012_50000_F_74pct.jpg")
+        self.assertIsNone(self.find("cam2-1-001"))
+
+    def test_bad_id(self):
+        (self.dir.parent / "secret.jpg").write_bytes(b"x")
+        (self.dir / "a_1.jpg").write_bytes(b"x")
+        for event_id in ("", "*", "?", "../secret", "..%2Fsecret", "[a]"):
+            self.assertIsNone(self.find(event_id))
 
 
 class LiveTest(unittest.TestCase):

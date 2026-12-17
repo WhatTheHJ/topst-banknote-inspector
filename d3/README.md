@@ -13,7 +13,7 @@
 |---|---|---|
 | `SMTM_TEAM` | `smtm` | 토픽 접두어. AI-G와 같아야 한다 |
 | `SMTM_BROKER` | `127.0.0.1` | 브로커 주소 |
-| `SMTM_DB` | `~/smtm/data/smtm.db` | DB 파일. 사진은 같은 폴더의 `snap/{id}.jpg`. 대시보드 기본값은 `/home/topst/smtm/data/smtm.db` |
+| `SMTM_DB` | `~/smtm/data/smtm.db` | DB 파일. 사진은 같은 폴더의 `snap/{id}.jpg`(대시보드는 `{id}_*.jpg`도 찾음). 대시보드 기본값은 `/home/topst/smtm/data/smtm.db` |
 | `SMTM_STAGE2_MODEL` | `~/smtm/models/mobilenet_v2_256.onnx` | 2단계 모델 (FP32 ONNX). Git에 올리지 않는다 |
 | `SMTM_WEB_PORT` | `8000` | 대시보드 포트 |
 

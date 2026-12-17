@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import re
 import sqlite3
 from contextlib import closing
 from functools import partial
@@ -17,8 +18,9 @@ BROKER = os.environ.get("SMTM_BROKER", "127.0.0.1")
 DB_PATH = Path(os.environ.get("SMTM_DB", "/home/topst/smtm/data/smtm.db"))
 PORT = int(os.environ.get("SMTM_WEB_PORT", "8000"))
 FRAME_WAIT = 4  # 초. 이 시간 동안 새 화면이 없으면 끊긴 것으로 본다
+SNAP_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # 허브의 id 규칙과 같다. 경로와 와일드카드 문자를 막는다
 STATIC = Path(__file__).resolve().parent / "static"
-COLUMNS = ("id, cam, ts, conf, infer_ms, face_value, "
+COLUMNS = ("id, cam, ts, label, conf, box, infer_ms, face_value, "
            "remaining_ratio, refund_grade, refund_amount, stage2_ms")
 
 
@@ -43,6 +45,15 @@ def summary(db_path):
         }
 
 
+def find_snap(snap_dir, event_id):
+    """판정에 쓴 사진 경로. 이름은 {id}.jpg 또는 {id}_{권종}_{면}_{잔존율}pct.jpg. 없으면 None."""
+    if not SNAP_ID.fullmatch(event_id):
+        return None
+    exact = Path(snap_dir) / f"{event_id}.jpg"
+    # id 뒤에 _를 붙여 찾아야 0012가 00123의 사진과 섞이지 않는다
+    return next(iter(sorted(Path(snap_dir).glob(f"{event_id}_*.jpg"))), exact if exact.is_file() else None)
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, db_path, live, **kwargs):
         self.db_path, self.live = db_path, live
@@ -55,6 +66,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_summary()
             elif url.path.startswith("/api/frame/"):
                 self.send_frame(url.path.rsplit("/", 1)[1], parse_qs(url.query).get("after", [""])[0])
+            elif url.path.startswith("/api/snap/"):
+                self.send_snap(url.path.rsplit("/", 1)[1])
             else:
                 super().do_GET()
         except ConnectionError:
@@ -77,6 +90,18 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
         self.send_body(frame[1], "image/jpeg", {"X-Seq": str(frame[0])})
+
+    def send_snap(self, event_id):
+        path = find_snap(Path(self.db_path).parent / "snap", event_id)
+        try:
+            body = path.read_bytes() if path else None
+        except OSError as e:   # 권한 없음, 찾은 직후 이름이 바뀜 등
+            self.log_error("사진 읽기 실패 %s: %s", path, e)
+            body = None
+        if body is None:
+            self.send_error(404)
+            return
+        self.send_body(body, "image/jpeg")
 
     def send_body(self, body, content_type, headers=None):
         self.send_response(200)

@@ -70,10 +70,53 @@ function renderTotals(totals) {
   }).join("");
 }
 
+// 판정 기록을 누르면 그 판정에 쓴 사진을 보여 준다
+let records = [];
+const SIDE = { F: "앞면", B: "뒷면" };
+function boxOf(j) {
+  try {
+    const [x1, y1, x2, y2] = JSON.parse(j.box).map(v => v * 100);
+    return `left:${x1}%;top:${y1}%;width:${x2 - x1}%;height:${y2 - y1}%`;
+  } catch { return null; }  // 위치가 없으면 사진만 보여 준다
+}
+function renderSnap(j) {
+  const g = gradeOf(j), img = $("snap-img"), box = boxOf(j);
+  if (img.dataset.id !== j.id) {
+    img.dataset.id = j.id;
+    $("snap").dataset.state = "load";
+    $("snap-note").textContent = "사진 불러오는 중";
+    img.src = `/api/snap/${encodeURIComponent(j.id)}`;
+  }
+  $("snap-box").style.cssText = box ?? "display:none";
+  const item = (name, value) => `<div><dt>${name}</dt><dd>${esc(value)}</dd></div>`;
+  $("snap-title").textContent = `${denomOf(j)} ${SIDE[j.label?.split("_")[1]] ?? ""}`;
+  $("snap-info").innerHTML = item("판정", GRADE[g]) +
+    item("남은 면적", j.remaining_ratio == null ? "–" : pct(j.remaining_ratio)) +
+    item("금액", j.refund_amount == null ? "–" : won(j.refund_amount)) +
+    item("신뢰도", `${Math.round(j.conf * 100)}%`) + item("은행", bankOf(j)) +
+    item("시각", time(j.ts)) + item("판정 번호", j.id);
+}
+$("snap-img").onload = () => { $("snap").dataset.state = "ok"; };
+$("snap-img").onerror = () => {
+  $("snap").dataset.state = "none";
+  $("snap-note").textContent = "저장된 사진이 없습니다";
+};
+$("rows").onclick = e => {
+  const j = records.find(r => r.id === e.target.closest("tr")?.dataset.id);
+  if (!j) return;
+  delete $("snap-img").dataset.id;  // 사진이 나중에 저장됐을 수 있어 열 때마다 다시 읽는다
+  renderSnap(j);
+  $("snap").showModal();
+};
+$("snap").onclick = e => { if (e.target === $("snap")) $("snap").close(); };  // 창 바깥을 누름
+
 function renderHistory(list) {
+  records = list;
+  const opened = $("snap").open && list.find(j => j.id === $("snap-img").dataset.id);
+  if (opened) renderSnap(opened);  // 창을 연 사이에 판정이 끝나면 값을 바꾼다
   $("rows").innerHTML = list.map(j => {
     const g = gradeOf(j);
-    return `<tr><td>${time(j.ts)}</td><td>${esc(bankOf(j))}</td><td><span class="key" style="background:${colorOf(j)}"></span>${denomOf(j)}</td>
+    return `<tr data-id="${esc(j.id)}"><td><button type="button" title="판정 사진 보기">${time(j.ts)}</button></td><td>${esc(bankOf(j))}</td><td><span class="key" style="background:${colorOf(j)}"></span>${denomOf(j)}</td>
       <td class="n">${j.remaining_ratio == null ? "–" : pct(j.remaining_ratio)}</td><td><span class="key v-${g}"></span>${GRADE[g]}</td>
       <td class="n">${j.refund_amount == null ? "–" : won(j.refund_amount)}</td><td class="n extra">${Math.round(j.conf * 100)}%</td><td class="n extra">${inferOf(j)}</td></tr>`;
   }).join("") || `<tr><td colspan="8" class="empty">아직 판정한 지폐가 없습니다.</td></tr>`;
