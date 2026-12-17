@@ -35,13 +35,13 @@
 ## 2. 시스템 구성
 
 ```
-[웹캠] ─▶ [Pi 5 × 2 : 영상 송출] ─ (TCP) ─▶ [AI-G : 1단계 NPU 추론(권종·위치)] ─ (MQTT) ─▶ [D3-G : 브로커 + 2단계 추론(잔존율·환불등급) + 저장] ─▶ [SQLite]
+[웹캠] ─▶ [Pi 5 : 영상 송출] ─ (HTTP) ─▶ [AI-G : NPU 추론 + 면적·판정 계산] ─ (MQTT) ─▶ [D3-G : 브로커 + 저장] ─▶ [SQLite]
 ```
 
 | 장치 | 하는 일 |
 |---|---|
-| TOPST AI-G | 상주 서버로 Pi 2대의 영상 수신, 1단계 추론(NPU, 권종·위치), 지폐 진입·이탈을 MQTT로 발행 |
-| TOPST D3-G | MQTT 브로커(Mosquitto), 2단계 추론(CPU, 잔존율·환불등급·금액), 사진과 DB 저장, 대시보드 |
+| TOPST AI-G | 지폐 영상 추론(NPU), 권종·면적비·판정·금액 계산, 결과를 MQTT로 발행 |
+| TOPST D3-G | MQTT 브로커(Mosquitto), 판정 결과 수신과 DB 저장 |
 | 웹캠 (PLEOMAX 300K) | 지폐 촬영 |
 | 학습용 PC | 데이터 합성, 학습, ONNX·NPU 변환 |
 | Raspberry Pi 5 | 영상 송출용. |
@@ -52,52 +52,36 @@
 
 ### 3-1. MQTT 공통
 - 브로커: D3-G `10.10.16.101:1883`, 익명 접속 허용(교실 내부망 전용)
-- 토픽 접두어: `smtm/` (인터페이스 정의서의 `{team}` 자리)
+- 토픽 접두어: `smtm/`
 - 장치마다 **클라이언트 ID를 다르게** 쓴다 (같으면 서로를 끊어냄)
-- 시간은 유닉스 시각(초, 소수 포함), 비율은 0 ~ 1, 추론 시간은 ms, 머문 시간은 초
+- 시간은 유닉스 시각(초, 소수 포함), 비율은 %, 시간 간격은 ms
 
 ### 3-2. 인터페이스 표
 | ID | 보냄 → 받음 | 방식 | 내용 | 빈도 | 끊겼을 때 | 담당 |
 |---|---|---|---|---|---|---|
-| IF-01 | Pi → AI-G | TCP 5000, `MNDT` 패킷 | 640×480 JPEG + JSON 헤더(`cam`, `seq`, `ts` 등), 초당 15장 | 계속 | Pi가 1~5초 간격으로 재접속, AI-G는 3초 미수신이면 카메라 오프라인 발행 | pi, aig |
-| IF-03 | AI-G → D3-G | MQTT `smtm/{cam}/event`, QoS 1 | 지폐 진입·이탈 JSON (아래) | 진입·이탈마다 1회 | AI-G가 재연결 후 보냄 | aig |
-| IF-04 | D3-G → 구독자 | MQTT `smtm/gw/result`, QoS 1 | 2단계 결과 JSON (잔존율, 환불등급, 환불액) | 진입마다 1회 | - | d3 |
-| IF-05 | AI-G → D3-G | MQTT `smtm/aig/status`, QoS 1, 유지 + 유언 | 온라인 여부, 1단계 모델, 추론 시간, 온도, 접속 카메라 | 5초마다 | 브로커가 유언으로 `online=false` 발행 | aig |
+| IF-01 | 카메라 → Pi → AI-G | Pi HTTP 스트림 | 640×480 영상, 초당 10장 이상 | 계속 | AI-G가 5초마다 다시 연결, 상태에 `stream=down` | aig |
+| IF-03 | AI-G → D3-G | MQTT `smtm/aig/result`, QoS 1 | 판정 결과 JSON (아래) | 지폐 한 장당 1회 | AI-G는 판정을 계속하고 재연결 후 보냄 | aig |
+| IF-05 | AI-G → D3-G | MQTT `smtm/aig/status`, QoS 0, 유지 + 유언 | 온라인 여부, 처리 속도, 온도, 스트림 상태 | 5초마다 | 브로커가 유언으로 `online=false` 발행 | aig |
 | IF-06 | 학습 PC → AI-G | 파일 복사 (SSH) | NPU 모델 폴더, 입력 크기, 클래스 목록·순서, 모델 버전 | 모델 바꿀 때 | - | train |
 | IF-07 | 평가셋 → AI-G | 파일 | 평가셋 사진 + 정답표 CSV (파일 이름, 권종, 실제 면적비, 정답 판정) | 시험할 때 | - | train |
 
-### 3-3. 지폐 진입·이탈 메시지 (IF-03)
-| 항목 | 형식 | `enter` | `leave` | 설명 |
-|---|---|---|---|---|
-| `schema_version` | 문자 | O | O | `"1.0"` |
-| `id` | 문자 | O | O | `{cam}-{초 단위 시각}-{순번 4자리}`. 겹치면 안 됨 |
-| `cam` | 문자 | O | O | `cam1` / `cam2` |
-| `kind` | 문자 | O | O | `enter` / `leave` |
-| `cls_id` | 정수 | O | O | 0 ~ 7 (1000_F, 1000_B, 5000_F, 5000_B, 10000_F, 10000_B, 50000_F, 50000_B 순서) |
-| `label` | 문자 | O | O | 권종_면 |
-| `ts` | 실수 | O | O | 원본 프레임 시각 |
-| `infer_ms` | 실수 | O | O | 1단계 처리 시간 (ms) |
-| `conf` | 실수 | O | - | 1단계 신뢰도 0 ~ 1 |
-| `box` | 실수 4개 | O | - | 원본 640×480 기준 정규화 좌표 `[x1, y1, x2, y2]` |
-| `count` | 정수 | O | - | 같은 클래스 검출 개수 |
-| `image` | 문자 | O | - | 박스를 그리지 않은 원본 JPEG의 Base64 |
-| `dwell` | 실수 | - | O | 머문 시간 (초) |
-| `source` | 문자 | 선택 | - | 평가셋 파일 이름(Pi 헤더의 `sample_name`). 카메라 입력이면 `camera` |
-| `model_ver` | 문자 | 선택 | - | 1단계 모델 버전. 없으면 D3-G가 IF-05의 `model`로 채움 |
-
-### 3-4. 2단계 결과 메시지 (IF-04)
+### 3-3. 판정 결과 메시지 (IF-03)
 | 항목 | 형식 | 설명 |
 |---|---|---|
-| `schema_version` | 문자 | `"1.0"` |
-| `id`, `cam`, `label` | 문자 | 판정한 `enter`의 값 그대로 |
-| `face_value` | 정수 | 액면가 (원) |
-| `remaining_ratio` | 실수 또는 null | 잔존 면적 비율 0 ~ 1 |
-| `refund_grade` | 문자 | `full` / `half` / `void` / `error` |
-| `refund_amount` | 정수 또는 null | 환불액 (원) |
-| `stage2_ms` | 실수 또는 null | 2단계 처리 시간 (ms) |
-| `ts` | 실수 | 판정 시각 (D3-G 시계) |
+| `note_id` | 문자 | AI-G가 붙이는 지폐 번호. 같은 지폐는 한 번만 보냄 |
+| `ts` | 실수 | 판정 시각 (AI-G 시계) |
+| `denom` | 정수 또는 null | 1000 / 5000 / 10000 / 50000 |
+| `area_ratio` | 실수 | 잔존 면적 비율 (%, 소수 첫째 자리) |
+| `verdict` | 문자 | `full` / `half` / `void` / `unknown` |
+| `amount` | 정수 | 판정 금액 (원) |
+| `conf` | 실수 | 신뢰도 0 ~ 1 |
+| `infer_ms` | 정수 | NPU 추론 시간 (ms) |
+| `source` | 문자 | 평가셋 파일 이름. 카메라 입력이면 `camera` |
+| `model_ver` | 문자 | 모델 버전 |
+| `damage_type` | 문자 또는 null | (FR-06, 우선순위 중) `tear` / `burn` / `none` |
 
-`error`(판정 실패)이면 비율, 환불액, 처리 시간은 null이다.
+예시: 5만원권, 남은 면적 82.3%, 전액
+`{"note_id":"AIG-1216-0007","ts":1765850000.41,"denom":50000,"area_ratio":82.3,"verdict":"full","amount":50000,"conf":0.91,"infer_ms":12,"source":"camera","model_ver":"v1","damage_type":null}`
 
 ---
 
@@ -108,29 +92,25 @@
 - 파일 위치(제안): `~/smtm/data/smtm.db`
 - 백업: DB 파일 복사
 
-### 4-2. 테이블 `events` (진입·이탈 기록, 사건 하나 = 한 줄)
+### 4-2. 테이블 `judgments` (판정 기록, 지폐 한 장 = 한 줄)
 | 칸 | 형식 | 제약 | 쓰임 |
 |---|---|---|---|
-| `id` | TEXT | 기본 키 | 중복 수신 거르기 (QoS 1은 두 번 올 수 있음) |
-| `cam`, `kind` | TEXT | 필수 | 카메라, `enter` / `leave` |
-| `ts`, `recv_ts` | REAL | 필수 | 프레임 시각, D3-G 수신 시각. 차이로 전달 지연 측정 (NFR-02) |
-| `cls_id`, `label` | INTEGER, TEXT | 필수 | 권종과 면 (FR-01) |
-| `infer_ms` | REAL | 필수 | 1단계 처리 시간 (NFR-01) |
-| `conf`, `box`, `count` | REAL, TEXT, INTEGER | enter만 | 1단계 검출 결과 |
-| `face_value` | INTEGER | enter만 | 액면가 (원) |
-| `source` | TEXT | enter만 | 평가셋 파일 이름 또는 camera. 정답표 대조용 (NFR-03) |
-| `model_ver` | TEXT | enter만 | 1단계 모델 버전 |
-| `remaining_ratio` | REAL | enter만 | 잔존 면적 비율 0 ~ 1 |
-| `refund_grade` | TEXT | enter만 | `wait`(추론 전) / `full` / `half` / `void` / `error` |
-| `refund_amount` | INTEGER | enter만 | 환불액 (원) |
-| `stage2_ms` | REAL | enter만 | 2단계 추론 시간 (NFR-01) |
-| `dwell`, `enter_id` | REAL, TEXT | leave만 | 머문 시간, 짝이 되는 `enter`의 id (D3-G가 채움) |
-
-- 지폐 수와 환불액은 `kind = 'enter'`로 걸러서 집계한다.
-- 사진은 DB에 넣지 않고 `~/smtm/data/snap/{id}.jpg`로 저장한다.
+| `note_id` | TEXT | 기본 키 | 중복 수신 거르기 (QoS 1은 두 번 올 수 있음) |
+| `ts` | REAL | 필수 | AI-G 판정 시각 |
+| `recv_ts` | REAL | 필수 | D3-G 수신 시각. `recv_ts - ts`로 전달 지연 측정 (NFR-02) |
+| `denom` | INTEGER | 비워도 됨 | 권종 (FR-01) |
+| `area_ratio` | REAL | 필수 | 잔존 면적 비율 % |
+| `verdict` | TEXT | 필수 | full / half / void / unknown |
+| `amount` | INTEGER | 필수 | 판정 금액 |
+| `conf` | REAL | 필수 | 신뢰도 |
+| `infer_ms` | INTEGER | 필수 | 추론 시간 (NFR-01) |
+| `source` | TEXT | 필수 | 평가셋 파일 이름 또는 camera. 정답표 대조용 (NFR-03) |
+| `model_ver` | TEXT | 필수 | 모델 버전 |
+| `damage_type` | TEXT | 비워도 됨 | FR-06용 |
 
 ### 4-3. 일부러 만들지 않은 것
-- 장치 상태 테이블: 지금 상태만 있으면 됨. 끊김 확인은 MQTT 유언과 로그로 함.
+- 장치 상태 테이블: 대시보드가 없어 쌓을 이유가 없음. 끊김 확인은 MQTT 유언과 로그로 함.
+- 사진 저장: 보여 줄 화면이 없음.
 - 정답표 테이블: 평가셋 정답은 CSV로 두고 `source`로 맞춰 봄.
 
 ---

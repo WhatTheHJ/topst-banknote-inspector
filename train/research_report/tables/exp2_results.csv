@@ -1,6 +1,0 @@
-spec,backbone,img_size,params_m,weights_mb,test_mae,test_rmse,test_within_5pct,test_grade_acc,cpu_ms,gpu_ms
-resnet18:256,resnet18,256,11.179,42.71,0.037548,0.048516,0.735,0.88,16.202,2.196
-resnet18:192,resnet18,192,11.179,42.71,0.035482,0.047987,0.715,0.885,11.111,2.701
-mobilenet_v2:256,mobilenet_v2,256,2.229,8.72,0.037489,0.04941,0.7125,0.8725,13.14,4.121
-mobilenet_v2:224,mobilenet_v2,224,2.229,8.72,0.037836,0.05123,0.705,0.865,11.887,3.966
-mobilenet_v2:192,mobilenet_v2,192,2.229,8.72,0.038682,0.051766,0.7225,0.855,10.706,3.942
