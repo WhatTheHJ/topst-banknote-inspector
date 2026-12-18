@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import threading
+import time
 
 log = logging.getLogger("web")
 
@@ -63,6 +64,14 @@ class Live:
         if hasattr(info, "wait_for_publish"):
             try:
                 info.wait_for_publish(timeout=2.0)
+            except TypeError:
+                # paho-mqtt 1.5.x(Ubuntu apt 기본 패키지)는 wait_for_publish(timeout=...)을 지원하지 않는다
+                deadline = time.monotonic() + 2.0
+                while hasattr(info, "is_published") and not info.is_published() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                if hasattr(info, "is_published") and not info.is_published():
+                    log.warning("명령 전송 확인 시간 초과")
+                    return False
             except (RuntimeError, ValueError) as e:
                 log.warning("명령 전송 확인 실패: %s", e)
                 return False

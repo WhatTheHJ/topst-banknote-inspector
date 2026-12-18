@@ -185,6 +185,15 @@ class LiveTest(unittest.TestCase):
         with self.assertLogs("web", "WARNING"):
             self.assertFalse(self.live.publish_cmd({"set": {"conf": 0.7}}))
 
+        # paho-mqtt 1.5.x 호환: wait_for_publish()가 timeout 인자를 받지 않는 경우
+        def wait_no_timeout():
+            return None
+
+        self.live.client = SimpleNamespace(
+            publish=lambda *a, **kw: SimpleNamespace(rc=0, wait_for_publish=wait_no_timeout, is_published=lambda: True)
+        )
+        self.assertTrue(self.live.publish_cmd({"set": {"conf": 0.75}}))
+
 
 class ConfRequestTest(unittest.TestCase):
     def test_valid(self):
