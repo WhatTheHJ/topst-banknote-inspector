@@ -11,6 +11,7 @@ class Live:
     def __init__(self, team):
         self.team = team
         self.connected = False
+        self.client = None
         self.frames = {}   # cam -> (번호, JPEG)
         self.status = {}   # "aig" 또는 cam -> 마지막 상태
         self.changed = threading.Condition()
@@ -50,12 +51,30 @@ class Live:
         # 브로커가 끊기면 마지막 상태를 믿을 수 없으므로 비운다
         return {"connected": self.connected, "status": dict(self.status) if self.connected else {}}
 
+    def publish_cmd(self, payload):
+        """AI-G 명령 토픽({team}/aig/cmd)으로 설정·제어 JSON을 보낸다."""
+        if not self.connected or self.client is None:
+            return False
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        info = self.client.publish(f"{self.team}/aig/cmd", payload=body, qos=1, retain=False)
+        if getattr(info, "rc", 0) != 0:
+            log.warning("명령 전송 실패 rc=%s", getattr(info, "rc", None))
+            return False
+        if hasattr(info, "wait_for_publish"):
+            try:
+                info.wait_for_publish(timeout=2.0)
+            except (RuntimeError, ValueError) as e:
+                log.warning("명령 전송 확인 실패: %s", e)
+                return False
+        return True
+
     def start(self, broker):
         import paho.mqtt.client as mqtt
 
         args = (mqtt.CallbackAPIVersion.VERSION2,) if hasattr(mqtt, "CallbackAPIVersion") else ()  # paho 1.x/2.x
         # 대시보드를 여러 대 켜도 서로 끊지 않도록 ID에 프로세스 번호를 붙인다
         client = mqtt.Client(*args, client_id=f"{self.team}-web-{os.getpid()}")
+        self.client = client
         client.on_connect = self.on_connect
         client.on_disconnect = self.on_disconnect
         client.on_message = self.on_message

@@ -297,12 +297,16 @@ private:
 
         if (const auto* settings = cmd.get("set"); settings && settings->is_object()) {
             if (target == "all") {
+                std::lock_guard<std::mutex> lk(cams_mu_);
                 CameraStateMachine tmp("_default", cfg_.default_params);
                 tmp.apply_set(*settings);
                 cfg_.default_params = tmp.get_params_snapshot();
             }
             for (const auto& sm : targets) {
                 sm->apply_set(*settings);
+                CameraParams snap = sm->get_params_snapshot();
+                std::fprintf(stderr, "[INFO] Applied cmd.set to %s (conf=%.2f, need=%d, miss=%d)\n",
+                             sm->cam().c_str(), snap.conf, snap.need, snap.miss);
                 mqtt_->publish_cam_status(sm->cam(), sm->build_status_json(model_name, temp, unix_now_sec()));
             }
         }

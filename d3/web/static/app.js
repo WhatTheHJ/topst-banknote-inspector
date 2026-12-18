@@ -25,17 +25,41 @@ $("lanes").innerHTML = NODES.map(n => `
     <div class="detail"></div>
   </section>`).join("");
 
+let latestStatus = {};
+
+function confSummary(status) {
+  const vals = NODES.map(n => status[n.cam]?.conf);
+  const nums = vals.filter(c => typeof c === "number" && Number.isFinite(c));
+  if (!nums.length) return null;
+  const formatted = nums.map(c => `${Math.round(c * 100)}%`);
+  if (new Set(formatted).size === 1 && nums.length === NODES.length) return formatted[0];
+  if (new Set(formatted).size === 1) return formatted[0];
+  return vals.map(c => (typeof c === "number" && Number.isFinite(c) ? `${Math.round(c * 100)}%` : "–")).join(" / ");
+}
+
 function renderStatus(data) {
   const item = (name, value, bad) => `<div><dt>${name}</dt><dd class="${bad ? "bad" : ""}">${esc(value)}</dd></div>`;
-  if (!data) { $("status").innerHTML = item("대시보드 서버", "연결 끊김", true); return; }
+  if (!data) {
+    latestStatus = {};
+    $("status").innerHTML = item("대시보드 서버", "연결 끊김", true);
+    $("conf-open").disabled = true;
+    $("conf-open").title = "대시보드 서버 연결 끊김";
+    return;
+  }
   const { connected, status } = data.mqtt, aig = status.aig, online = Boolean(aig?.online);
+  latestStatus = connected ? status : {};
   const up = NODES.filter(n => online && status[n.cam]?.online).length;
+  const confText = online ? confSummary(status) : null;
   $("status").innerHTML =
     (connected ? item("AI-G", online ? "연결됨" : "연결 끊김", !online) : item("MQTT 브로커", "연결 끊김", true)) +
     (online ? item("카메라", `${up}/${NODES.length}곳`, up < NODES.length) : "") +
     (online && aig.npu_ms != null ? item("NPU", `${aig.npu_ms}ms`) : "") +
     (online && aig.temp != null ? item("온도", `${aig.temp}°C`) : "") +
+    (confText ? item("신뢰도 기준", confText) : "") +
     item("판정 DB", data.db ? "연결됨" : "연결 끊김", !data.db);
+  $("conf-open").disabled = !(connected && online);
+  $("conf-open").title = connected && online ? "" : "AI-G 연결 시 수정할 수 있습니다";
+  if ($("conf").open) renderConfCurrent();
 }
 
 function renderLane(node, j) {
@@ -183,6 +207,86 @@ $("del-form").onsubmit = async e => {
     $("del-error").textContent = err instanceof TypeError || err.name === "TimeoutError" ? "서버에 연결하지 못했습니다" : err.message;
   }
   $("del-ok").disabled = false;
+};
+
+// AI-G 1단계 신뢰도(confidence) 기준값을 MQTT 명령으로 수정한다
+$("conf-target").innerHTML = `<option value="all">전체 은행</option>` +
+  NODES.map(n => `<option value="${esc(n.cam)}">${esc(n.bank)} (${esc(n.cam)})</option>`).join("");
+
+function renderConfCurrent() {
+  $("conf-current").innerHTML = NODES.map(n => {
+    const c = latestStatus[n.cam]?.conf;
+    const text = typeof c === "number" && Number.isFinite(c) ? `${Math.round(c * 100)}% (${c.toFixed(2)})` : "미수신";
+    return `<div><dt>${esc(n.bank)}</dt><dd>${esc(text)}</dd></div>`;
+  }).join("");
+}
+
+function currentConfPct(target) {
+  let val = null;
+  if (target !== "all") {
+    const c = latestStatus[target]?.conf;
+    if (typeof c === "number" && Number.isFinite(c)) val = c;
+  } else {
+    for (const n of NODES) {
+      const c = latestStatus[n.cam]?.conf;
+      if (typeof c === "number" && Number.isFinite(c)) { val = c; break; }
+    }
+  }
+  return Math.min(99, Math.max(1, Math.round((val ?? 0.60) * 100)));
+}
+
+function syncConfInputs(pctVal) {
+  const v = Math.min(99, Math.max(1, Math.round(pctVal)));
+  $("conf-range").value = String(v);
+  $("conf-num").value = String(v);
+  $("conf-dec").textContent = `(${(v / 100).toFixed(2)})`;
+}
+
+$("conf-open").onclick = () => {
+  $("conf-error").textContent = "";
+  $("conf-target").value = "all";
+  renderConfCurrent();
+  syncConfInputs(currentConfPct("all"));
+  $("conf").showModal();
+  $("conf-num").focus();
+};
+$("conf-target").onchange = () => syncConfInputs(currentConfPct($("conf-target").value));
+$("conf-range").oninput = () => syncConfInputs(Number($("conf-range").value));
+$("conf-num").oninput = () => {
+  const v = Number($("conf-num").value);
+  if (Number.isInteger(v) && v >= 1 && v <= 99) {
+    $("conf-range").value = String(v);
+    $("conf-dec").textContent = `(${(v / 100).toFixed(2)})`;
+  }
+};
+$("conf-cancel").onclick = () => $("conf").close();
+$("conf").onclick = e => { if (e.target === $("conf")) $("conf").close(); };
+$("conf-form").onsubmit = async e => {
+  e.preventDefault();
+  const raw = Number($("conf-num").value);
+  if (!Number.isInteger(raw) || raw < 1 || raw > 99) {
+    $("conf-error").textContent = "신뢰도는 1~99 사이의 정수로 입력해 주세요";
+    return;
+  }
+  const conf = Math.round(raw) / 100;
+  $("conf-ok").disabled = true;
+  $("conf-error").textContent = "";
+  try {
+    const res = await fetch("/api/conf", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: $("conf-target").value, conf }), signal: AbortSignal.timeout(10000),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "설정을 변경하지 못했습니다");
+    $("conf").close();
+    load();
+    setTimeout(load, 250);
+  } catch (err) {
+    console.error(err);
+    $("conf-error").textContent = err instanceof TypeError || err.name === "TimeoutError" ? "서버에 연결하지 못했습니다" : err.message;
+  } finally {
+    $("conf-ok").disabled = false;
+  }
 };
 
 function renderHistory(list) {

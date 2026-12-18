@@ -1,7 +1,7 @@
 # d3/ — D3-G 브로커 · 수신 · DB
 
 - `hub/` 수신·저장(MQTT → 사진 + SQLite)과 2단계 추론(`stage2.py`), `schema.sql` DB 테이블 `events`
-- `web/` 대시보드 (DB는 판정을 삭제할 때만 씀, 화면과 상태는 MQTT `frame`·`status` 구독). 은행 이름은 `web/static/config.js`
+- `web/` 대시보드 (DB는 판정을 삭제할 때만 씀, 화면과 상태는 MQTT `frame`·`status` 구독, AI-G 신뢰도 기준 변경은 `{team}/aig/cmd` 발행). 은행 이름은 `web/static/config.js`
 - `tests/` 허브 저장·2단계 추론·대시보드 조회 시험 (브로커 없이 실행)
 - `mosquitto.conf` 브로커 설정, `smtm-hub.service` 자동 실행
 
@@ -24,6 +24,7 @@ python3 -m web    # http://10.10.16.101:8000/
 SMTM_WEB_PASSWORD='정한 비밀번호' python3 -m web    # 삭제까지 쓸 때
 ```
 판정 이력은 은행·권종·판정으로 거를 수 있고, `더 보기`로 20건씩 최대 500건까지 본다. 누적 금액에는 필터를 적용하지 않는다.
+상단 `신뢰도 설정` 버튼으로 AI-G 1단계 검출 신뢰도(confidence) 기준값(`0.01~0.99`)을 전체 또는 카메라별로 변경(`{team}/aig/cmd` 발행)할 수 있다.
 
 판정을 삭제하면 짝이 되는 `leave`와 사진도 지우며 되돌릴 수 없다. `wait`인 판정은 지우지 않는다.
 DB와 `snap/` 폴더에 쓸 수 있는 계정(허브와 같은 `topst`)으로 실행한다.
