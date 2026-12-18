@@ -1,0 +1,4 @@
+model,dataset_total,negatives,intact_count,epochs,precision,recall,map50,map50_95,notes
+yolov8n_imgsz512,5200,1200,636,50,0.9912,0.9945,0.9998,0.9863,Baseline before dark-bg and vivid-color negatives
+yolov8n_512_ft,5600,1600,646,20,0.9764,0.9790,0.9960,0.9737,Added dark matte bg and vivid negatives; color_temp_shift=24
+yolov8n_512_ft2,5600,1600,1193,35,0.9908,0.9876,0.9956,0.9752,Color normalized (shift=8.0/hsv_h=0.004) + 2x intact; AI-G 6ms verified

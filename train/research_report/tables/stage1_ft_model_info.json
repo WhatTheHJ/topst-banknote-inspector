@@ -1,0 +1,42 @@
+{
+  "interface": "IF-06",
+  "model_version": "yolov8n_512_ft",
+  "yolo_version": "v8",
+  "task": "detect",
+  "dfl_reg_max": 16,
+  "base_model": "runs\\experiments\\exp1_imgsz\\yolov8n_imgsz512\\weights\\best.pt",
+  "input_size": [
+    512,
+    512
+  ],
+  "input_color": "RGB",
+  "letterbox": true,
+  "num_classes": 8,
+  "classes": [
+    "1000_F",
+    "1000_B",
+    "5000_F",
+    "5000_B",
+    "10000_F",
+    "10000_B",
+    "50000_F",
+    "50000_B"
+  ],
+  "best_weights": "C:/Users/kccistc/Desktop/moneydetect/train/runs/stage1_yolo/yolov8n_512_ft/weights/best.pt",
+  "metrics": {
+    "val": {
+      "metrics/precision(B)": 0.968542,
+      "metrics/recall(B)": 0.976573,
+      "metrics/mAP50(B)": 0.996191,
+      "metrics/mAP50-95(B)": 0.9743,
+      "fitness": 0.9743
+    },
+    "test": {
+      "metrics/precision(B)": 0.976411,
+      "metrics/recall(B)": 0.978967,
+      "metrics/mAP50(B)": 0.995958,
+      "metrics/mAP50-95(B)": 0.97372,
+      "fitness": 0.97372
+    }
+  }
+}

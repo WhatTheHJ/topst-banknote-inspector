@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지폐 판정 대시보드</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Show Me The Money</h1>
+  <div class="header-right">
+    <dl id="status"></dl>
+    <button type="button" id="conf-open" disabled>신뢰도 설정</button>
+  </div>
+</header>
+
+<main>
+  <!-- 은행별 칸은 config.js의 NODES를 보고 app.js가 만든다 -->
+  <div id="lanes"></div>
+
+  <section id="history" aria-label="판정 이력">
+    <div class="head"><h2>판정 이력</h2>
+      <form id="filter" aria-label="판정 이력 필터"></form>
+      <button type="button" id="del-open" hidden></button>
+    </div>
+    <div class="scroll" tabindex="0">
+      <table>
+        <thead><tr><th class="pick"><label><input type="checkbox" id="pick-all" aria-label="모두 선택"></label></th><th>시각</th><th>은행</th><th>권종</th><th class="n">남은 면적</th><th>판정</th><th class="n">금액</th><th class="n extra">신뢰도</th><th class="n extra">추론</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="more"><span id="count" role="status"></span><button type="button" id="more" hidden>더 보기</button></p>
+    </div>
+  </section>
+
+  <section id="totals" aria-label="은행별 누적"></section>
+</main>
+
+<dialog id="snap" aria-labelledby="snap-title">
+  <div class="photo"><img id="snap-img" alt="판정에 쓴 사진"><i id="snap-box"></i><p id="snap-note" role="status"></p></div>
+  <div class="info">
+    <h2 id="snap-title"></h2>
+    <dl id="snap-info"></dl>
+    <form method="dialog"><button>닫기</button></form>
+  </div>
+</dialog>
+
+<dialog id="del" aria-labelledby="del-title">
+  <form id="del-form">
+    <h2 id="del-title"></h2>
+    <p>판정 기록과 사진을 지우고, 누적 장수와 금액에서도 뺍니다. 되돌릴 수 없습니다.</p>
+    <label>비밀번호<input type="password" id="del-pw" autocomplete="off" required></label>
+    <p id="del-error" role="alert"></p>
+    <div class="buttons"><button type="button" id="del-cancel">취소</button><button id="del-ok">삭제</button></div>
+  </form>
+</dialog>
+
+<dialog id="conf" aria-labelledby="conf-title">
+  <form id="conf-form">
+    <h2 id="conf-title">AI-G 신뢰도 기준 설정</h2>
+    <p class="conf-desc">AI-G 1단계 지폐 검출에 적용할 최소 신뢰도(confidence) 기준값을 변경합니다.</p>
+    <dl id="conf-current"></dl>
+    <label>적용 대상<select id="conf-target"></select></label>
+    <label>신뢰도 기준
+      <div class="conf-input">
+        <input type="range" id="conf-range" min="1" max="99" step="1" value="60" aria-label="신뢰도 슬라이더">
+        <span class="conf-num">
+          <input type="number" id="conf-num" min="1" max="99" step="1" value="60" required aria-label="신뢰도 퍼센트">
+          <span>%</span>
+          <small id="conf-dec">(0.60)</small>
+        </span>
+      </div>
+    </label>
+    <p id="conf-error" role="alert"></p>
+    <div class="buttons"><button type="button" id="conf-cancel">취소</button><button id="conf-ok">적용</button></div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="camera.js"></script>
+</body>
+</html>

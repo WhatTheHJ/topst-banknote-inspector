@@ -1,0 +1,54 @@
+{
+  "interface": "IF-06",
+  "stage": 2,
+  "model_version": "mobilenet_v2_256",
+  "task": "ratio_regression_and_refund_grade",
+  "backbone": "mobilenet_v2",
+  "input_size": [
+    256,
+    256
+  ],
+  "input_color": "RGB",
+  "letterbox": true,
+  "letterbox_pad_rgb": [
+    114,
+    114,
+    114
+  ],
+  "crop_pad_ratio": 0.08,
+  "normalize": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "scale": "1/255"
+  },
+  "onnx_opset": 12,
+  "dynamic": false,
+  "fp16": false,
+  "onnx_file": "mobilenet_v2_256_mobilenet_v2_imgsz256_opset12.onnx",
+  "ort_max_abs_diff": 4.77e-06,
+  "output_schema": [
+    "remaining_ratio",
+    "logit_invalid",
+    "logit_half",
+    "logit_full"
+  ],
+  "grade_names": [
+    "invalid",
+    "half",
+    "full"
+  ],
+  "refund_thresholds": {
+    "full_min": 0.75,
+    "half_min": 0.4
+  },
+  "calib_images_count": 150,
+  "enlight_script": "enlight_convert_cmd.sh"
+}

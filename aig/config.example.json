@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "team": "",
+  "network": {
+    "d3_ip": "",
+    "mqtt_port": 1883,
+    "http_port": 8080,
+    "aig_ip": "",
+    "aig_stream_port": 5000
+  },
+  "cameras": [
+    "cam1",
+    "cam2"
+  ],
+  "stream": {
+    "width": 640,
+    "height": 480,
+    "fps": 15,
+    "jpeg_quality": 85
+  },
+  "stage1_aig": {
+    "model_dir": "/home/root/aig_stage1_v8n_512/",
+    "onnx_file": "yolov8n_imgsz512_imgsz512_opset12.onnx",
+    "imgsz": 512,
+    "conf": 0.60,
+    "iou": 0.45,
+    "need": 3,
+    "miss": 5,
+    "zone": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "watch": [
+      "1000_F",
+      "1000_B",
+      "5000_F",
+      "5000_B",
+      "10000_F",
+      "10000_B",
+      "50000_F",
+      "50000_B"
+    ]
+  },
+  "stage2_d3": {
+    "onnx_file": "mobilenet_v2_256_mobilenet_v2_imgsz256_opset12.onnx",
+    "imgsz": 256,
+    "crop_pad_ratio": 0.08,
+    "full_min": 0.75,
+    "half_min": 0.40
+  }
+}

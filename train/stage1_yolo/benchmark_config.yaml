@@ -1,0 +1,38 @@
+# YOLO 버전별 성능·속도·오탐률 비교 실험 설정
+# 공정한 비교를 위해 모든 모델에 동일한 데이터셋, 해상도, 시드, 증강을 적용합니다.
+
+data: data/processed/damaged/dataset.yaml
+out_dir: runs/stage1_benchmark
+
+models:
+  - yolov5nu.pt
+  - yolov5su.pt
+  - yolov5mu.pt
+  - yolov8n.pt
+  - yolov8s.pt
+  - yolov8m.pt
+
+epochs: 50
+imgsz: 640
+batch: 16
+device: "0"
+workers: 2
+patience: 15
+optimizer: auto
+lr0: 0.01
+seed: 42
+fraction: 1.0
+fp_eval_conf: 0.60
+
+augmentation:
+  fliplr: 0.0
+  flipud: 0.0
+  degrees: 15.0
+  translate: 0.08
+  scale: 0.35
+  perspective: 0.0005
+  mosaic: 0.5
+  mixup: 0.0
+  hsv_h: 0.015
+  hsv_s: 0.4
+  hsv_v: 0.4
