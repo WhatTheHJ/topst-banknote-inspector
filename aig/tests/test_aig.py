@@ -303,6 +303,27 @@ class TestAigServerIntegration(unittest.TestCase):
         finally:
             server.stop()
 
+    def test_cmd_set_conf_filters_inference(self) -> None:
+        cfg = AigConfig.load(Path(__file__).resolve().parents[1] / "config.example.json")
+        cfg.aig_stream_port = 0
+        fake_mqtt = FakeMqttClient()
+        engine = MockStage1Engine(imgsz=512)
+        stream = TcpStreamServer(host="127.0.0.1", port=0)
+        server = AigServer(config=cfg, engine=engine, mqtt_client=fake_mqtt, stream_server=stream)
+
+        from aig.stream_server import FrameSlot
+
+        clean_jpeg = _make_sample_jpeg()
+        server.process_slot(FrameSlot(cam="cam1", seq=1, ts=1734150000.0, w=640, h=480, jpeg_bytes=clean_jpeg, recv_ts=1734150000.0))
+        self.assertEqual(len(fake_mqtt.dets[-1][1]["detections"]), 1)
+
+        server.handle_cmd({"schema_version": "1.0", "target": "all", "set": {"conf": 0.98}})
+        self.assertAlmostEqual(server.config.default_params.conf, 0.98)
+        self.assertTrue(any(p["conf"] == 0.98 for _, p in fake_mqtt.cam_statuses))
+
+        server.process_slot(FrameSlot(cam="cam1", seq=2, ts=1734150000.2, w=640, h=480, jpeg_bytes=clean_jpeg, recv_ts=1734150000.2))
+        self.assertEqual(fake_mqtt.dets[-1][1]["detections"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

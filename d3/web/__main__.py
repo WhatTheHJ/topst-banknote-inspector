@@ -2,6 +2,7 @@
 import hmac
 import json
 import logging
+import math
 import os
 import re
 import sqlite3
@@ -20,6 +21,8 @@ DB_PATH = Path(os.environ.get("SMTM_DB", "/home/topst/smtm/data/smtm.db"))
 PORT = int(os.environ.get("SMTM_WEB_PORT", "8000"))
 PASSWORD = os.environ.get("SMTM_WEB_PASSWORD", "")  # 삭제 비밀번호. 비어 있으면 삭제할 수 없다
 MAX_ROWS = 500  # 한 번에 보여 주거나 지울 수 있는 판정 수
+CONF_MIN, CONF_MAX = 0.01, 0.99
+TARGET_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 FRAME_WAIT = 4  # 초. 이 시간 동안 새 화면이 없으면 끊긴 것으로 본다
 SNAP_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # 허브의 id 규칙과 같다. 경로와 와일드카드 문자를 막는다
 SNAP_NAME = re.compile(r"(.*?)(?:_\d+_[FB]_\d+pct)?\.jpg", re.S | re.I)  # 1번 묶음이 id
@@ -94,6 +97,22 @@ def delete_events(db_path, ids):
     return deleted, failed
 
 
+def parse_conf_request(msg):
+    """신뢰도 변경 요청을 검증해 (target, conf)로 돌려준다. 잘못됐으면 ValueError."""
+    if not isinstance(msg, dict):
+        raise ValueError("JSON 객체가 아님")
+    target = msg.get("target", "all")
+    if not isinstance(target, str) or (target != "all" and not TARGET_RE.fullmatch(target)):
+        raise ValueError("잘못된 대상")
+    conf = msg.get("conf")
+    if isinstance(conf, bool) or not isinstance(conf, (int, float)) or not math.isfinite(conf):
+        raise ValueError("잘못된 신뢰도")
+    val = float(conf)
+    if not CONF_MIN <= val <= CONF_MAX:
+        raise ValueError("신뢰도 범위 오류")
+    return target, round(val, 2)
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, db_path, live, **kwargs):
         self.db_path, self.live = db_path, live
@@ -114,13 +133,35 @@ class Handler(SimpleHTTPRequestHandler):
             pass  # 브라우저가 창을 닫음
 
     def do_POST(self):
+        path = urlsplit(self.path).path
         try:
-            if urlsplit(self.path).path == "/api/delete":
+            if path == "/api/delete":
                 self.send_json(*self.delete())
+            elif path == "/api/conf":
+                self.send_json(*self.update_conf())
             else:
                 self.send_error(404)
         except ConnectionError:
             pass
+
+    def update_conf(self):
+        """(HTTP 상태, 응답). 본문은 {"target": "all"|"cam1", "conf": 0.60}"""
+        try:
+            size = int(self.headers.get("Content-Length", ""))
+            if not 0 < size <= 4096:
+                raise ValueError("본문 크기")
+            target, conf = parse_conf_request(json.loads(self.rfile.read(size)))
+        except (ValueError, KeyError, TypeError):
+            return 400, {"error": "잘못된 요청입니다 (신뢰도는 0.01~0.99 범위여야 합니다)"}
+        if not self.live.connected:
+            return 503, {"error": "MQTT 브로커에 연결되지 않았습니다"}
+        if not self.live.status.get("aig", {}).get("online"):
+            return 503, {"error": "AI-G가 연결되어 있지 않습니다"}
+        cmd = {"schema_version": "1.0", "target": target, "set": {"conf": conf}}
+        if not self.live.publish_cmd(cmd):
+            return 503, {"error": "AI-G로 설정을 보내지 못했습니다"}
+        logging.info("신뢰도 기준 변경 %s: target=%s conf=%.2f", self.client_address[0], target, conf)
+        return 200, {"target": target, "conf": conf}
 
     def delete(self):
         """(HTTP 상태, 응답). 본문은 {"ids": [...], "password": "..."}"""
