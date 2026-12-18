@@ -67,11 +67,10 @@ flowchart LR
 ---
 
 ## 3. 웹 대시보드 (`d3/web/`)
-
-> **[대시보드 스크린샷 삽입 공간]**
-> 실제 대시보드 캡처 이미지를 추가한 뒤 아래 주석을 해제해 연결하세요. (권장 경로: `docs/assets/dashboard.png`)
 >
-> <!-- ![Web Dashboard Preview](docs/assets/dashboard.png) -->
+<img width="2556" height="1302" alt="스크린샷 2026-12-18 143944" src="https://github.com/user-attachments/assets/b7ba321c-5fe6-46bd-a60b-dbe415fae053" />
+
+---
 
 | 항목 | 설명 |
 |---|---|
